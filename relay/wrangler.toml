@@ -1,5 +1,8 @@
 name = "nazar-relay"
 main = "src/index.js"
+# Nazar lives in the amalbobby9295 account. Pinned so a deploy from a machine logged in to another
+# account (amalbobby306 holds unrelated projects) fails instead of landing there.
+account_id = "d7281fba95b5ab944a4a6515231fc072"
 compatibility_date = "2026-05-01"
 # Everything (website, extension, updaters) uses nazarapp.online. Say so outright: leaving this line out lets wrangler guess.
 workers_dev = false

@@ -1,1 +1,2 @@
 - [Nazar team setup](nazar-team-setup.md) — Windows laptop = server, Macs = viewers, own Cloudflare relay; never remove Nazar from the Mac
+- [Cloudflare accounts](cloudflare-accounts.md) — Nazar in amalbobby9295; amalbobby306 holds Traben, never touch non-Nazar things there
