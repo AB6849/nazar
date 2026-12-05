@@ -100,6 +100,10 @@ The request specs are based on how existing price-comparison extensions call the
 
 See [docs/PHONE-SETUP.md](docs/PHONE-SETUP.md). Build the install file with `npm run pack`.
 
+## Website for customers
+
+Customers don't need the extension: they sign in at the Nazar website, which shows the team's prices, changes and history and lets them edit products and pincodes. See [docs/WEBSITE.md](docs/WEBSITE.md).
+
 ## Team sync
 
 One device (e.g. a Windows laptop left on at home) checks prices; every Mac shows them, with full history and desktop alerts, through a small relay on your own Cloudflare account. Setup: [docs/TEAM-SYNC.md](docs/TEAM-SYNC.md). Relay code: `relay/`.

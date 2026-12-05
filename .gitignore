@@ -11,3 +11,4 @@ update-config.json
 update.conf
 *.log
 .DS_Store
+.claude/

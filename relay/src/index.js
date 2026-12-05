@@ -11,10 +11,18 @@
 //   POST /v1/run                         a viewer asks the server to check now
 //   GET  /v1/update/latest | /v1/update/zip   newest extension build, for self-updating devices
 //   GET  /v1/fetch?url=                  a public Shopify product .js, for a server without that store's permission
+//
+// The website (nazarapp.online) signs people in with email and password instead of the team code:
+//   POST /v1/auth/signup  { email, name, password, teamCode | invite }   POST /v1/auth/login  { email, password }
+//   POST /v1/auth/logout   POST /v1/auth/password   GET /v1/me   GET /v1/state   GET /v1/events   GET /v1/history
+//   POST /v1/invites (admin)   GET /v1/members   POST /v1/members/remove (admin)
+// Everything else is the site itself (relay/build/web, written by `npm run pack`).
 
 const PAGE = 2000; // history rows per pull
 const KEEP_DAYS = 120;
 const MAX_BODY = 8 * 1024 * 1024;
+
+import { COOKIE, sha256 as sha, randomToken, hashPassword, cleanEmail, validEmail, passwordProblem, sessionCookie, startSession, sessionUser, login, readCookie } from './auth.js';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -63,6 +71,10 @@ async function teamFor(req, env) {
   return env.DB.prepare('SELECT * FROM teams WHERE id = ?').bind(await sha256(code)).first();
 }
 
+const teamById = (env, id) => env.DB.prepare('SELECT * FROM teams WHERE id = ?').bind(id).first();
+const userView = (u) => ({ id: u.id, email: u.email, name: u.name, role: u.role });
+const withCookie = (res, cookie) => { res.headers.append('Set-Cookie', cookie); return res; };
+
 // What a viewer needs from each history row (keeps the database and transfers small).
 const OBS_FIELDS = ['ts', 'key', 'productId', 'productName', 'sku', 'platform', 'pid', 'locationId', 'locationName', 'ok', 'price', 'mrp', 'inStock', 'discontinued', 'error', 'runId', 'source'];
 const pick = (o) => Object.fromEntries(OBS_FIELDS.filter((k) => o[k] !== undefined).map((k) => [k, o[k]]));
@@ -90,8 +102,8 @@ const routes = {
     const obs = Array.isArray(body.observations) ? body.observations.slice(0, 5000) : [];
     const events = Array.isArray(body.events) ? body.events.slice(0, 1000) : [];
     const stmts = [];
-    const insObs = env.DB.prepare('INSERT INTO observations (team_id, ts, data) VALUES (?, ?, ?)');
-    for (const o of obs) if (o && Number.isFinite(o.ts)) stmts.push(insObs.bind(team.id, o.ts, JSON.stringify(pick(o))));
+    const insObs = env.DB.prepare('INSERT INTO observations (team_id, ts, data, series) VALUES (?, ?, ?, ?)');
+    for (const o of obs) if (o && Number.isFinite(o.ts)) stmts.push(insObs.bind(team.id, o.ts, JSON.stringify(pick(o)), typeof o.key === 'string' ? o.key.slice(0, 200) : null));
     // The same alert sent twice (older Nazar versions did) is stored once.
     const insEv = env.DB.prepare('INSERT INTO events (team_id, ts, data) SELECT ?1, ?2, ?3 WHERE NOT EXISTS (SELECT 1 FROM events WHERE team_id = ?1 AND ts = ?2 AND data = ?3)');
     for (const e of events) if (e && Number.isFinite(e.ts)) stmts.push(insEv.bind(team.id, e.ts, JSON.stringify(e)));
@@ -191,23 +203,193 @@ const routes = {
     return new Response(r.body, { headers: { 'Content-Type': 'application/zip', ...CORS } });
   },
 
+  // ---------- website ----------
+
+  async 'POST /v1/auth/signup'(req, env) {
+    const b = await readJson(req);
+    const email = cleanEmail(b.email);
+    if (!validEmail(email)) return fail(400, 'bad_email');
+    const bad = passwordProblem(b.password);
+    if (bad) return fail(400, bad);
+    let teamId;
+    let role = 'member';
+    let inviteId = null;
+    if (b.invite) {
+      inviteId = await sha(String(b.invite));
+      const inv = await env.DB.prepare('SELECT * FROM invites WHERE id = ?').bind(inviteId).first();
+      if (!inv || inv.used_at || inv.expires_at < Date.now()) return fail(400, 'invite_invalid');
+      teamId = inv.team_id;
+    } else if (b.teamCode) {
+      const team = await env.DB.prepare('SELECT id FROM teams WHERE id = ?').bind(await sha(String(b.teamCode).trim())).first();
+      if (!team) return fail(401, 'wrong_team_code');
+      teamId = team.id;
+      role = 'admin';
+    } else return fail(400, 'invite_or_team_code_required');
+    if (await env.DB.prepare('SELECT 1 FROM users WHERE email = ?').bind(email).first()) return fail(409, 'email_taken');
+    const id = `u_${randomToken(9)}`;
+    const stmts = [env.DB.prepare('INSERT INTO users (id, team_id, email, name, pass, role, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+      .bind(id, teamId, email, String(b.name || '').trim().slice(0, 80) || null, await hashPassword(b.password), role, Date.now())];
+    // The invite works once; checked again here so two people can't use it at the same moment.
+    if (inviteId) stmts.unshift(env.DB.prepare('UPDATE invites SET used_at = ? WHERE id = ? AND used_at IS NULL').bind(Date.now(), inviteId));
+    const results = await env.DB.batch(stmts);
+    if (inviteId && !results[0].meta.changes) {
+      await env.DB.prepare('DELETE FROM users WHERE id = ?').bind(id).run();
+      return fail(400, 'invite_invalid');
+    }
+    return withCookie(json({ ok: true }), sessionCookie(await startSession(env, id), req));
+  },
+
+  async 'POST /v1/auth/login'(req, env) {
+    const b = await readJson(req);
+    const res = await login(env, cleanEmail(b.email), String(b.password || ''));
+    if (res.error) return fail(res.error === 'locked' ? 429 : 401, res.error);
+    return withCookie(json({ ok: true }), sessionCookie(await startSession(env, res.user.id), req));
+  },
+
+  async 'POST /v1/auth/logout'(req, env) {
+    const token = readCookie(req, COOKIE);
+    if (token) await env.DB.prepare('DELETE FROM sessions WHERE id = ?').bind(await sha(token)).run();
+    return withCookie(json({ ok: true }), sessionCookie('', req));
+  },
+
+  async 'POST /v1/auth/password'(req, env, team, user) {
+    if (!user) return fail(403, 'sign_in_required');
+    const b = await readJson(req);
+    const bad = passwordProblem(b.next);
+    if (bad) return fail(400, bad);
+    const check = await login(env, user.email, String(b.current || ''));
+    if (check.error) return fail(401, check.error === 'locked' ? 'locked' : 'wrong_password');
+    // Signs out every other session too.
+    await env.DB.batch([
+      env.DB.prepare('UPDATE users SET pass = ? WHERE id = ?').bind(await hashPassword(b.next), user.id),
+      env.DB.prepare('DELETE FROM sessions WHERE user_id = ? AND id != ?').bind(user.id, user.sid),
+    ]);
+    return json({ ok: true });
+  },
+
+  async 'GET /v1/me'(req, env, team, user) {
+    return json({ ok: true, user: user ? userView(user) : null, team: { name: team.name } });
+  },
+
+  // Everything the prices page needs, in one request.
+  async 'GET /v1/state'(req, env, team) {
+    return json({
+      ok: true,
+      team: team.name,
+      latest: team.latest ? JSON.parse(team.latest) : {},
+      runState: team.run_state ? JSON.parse(team.run_state) : null,
+      config: team.config ? JSON.parse(team.config) : { products: [], locations: [] },
+      configVersion: team.config_version,
+      serverSeenAt: team.server_seen_at,
+      runRequestedAt: team.run_requested_at,
+    });
+  },
+
+  async 'GET /v1/events'(req, env, team) {
+    const url = new URL(req.url);
+    const limit = Math.min(500, Math.max(1, Number(url.searchParams.get('limit')) || 200));
+    const before = Number(url.searchParams.get('before')) || Number.MAX_SAFE_INTEGER;
+    const { results } = await env.DB.prepare('SELECT data FROM events WHERE team_id = ? AND ts < ? ORDER BY ts DESC LIMIT ?')
+      .bind(team.id, before, limit).all();
+    return json({ ok: true, events: results.map((r) => JSON.parse(r.data)) });
+  },
+
+  // Price history: one product (every app) or every product, at one pincode, between two times.
+  async 'GET /v1/history'(req, env, team) {
+    const q = new URL(req.url).searchParams;
+    const since = Number(q.get('since')) || 0;
+    const until = Number(q.get('until')) || Date.now();
+    const location = q.get('location') || '';
+    const product = q.get('product') || '';
+    if (until - since > 120 * 86400000) return fail(400, 'range_too_long');
+    const stmt = product
+      // Series keys start with the product id, so one index range covers all its apps.
+      ? env.DB.prepare('SELECT data FROM observations WHERE team_id = ? AND series >= ? AND series < ? AND ts BETWEEN ? AND ? ORDER BY ts LIMIT 50000')
+          .bind(team.id, `${product}|`, `${product}}`, since, until)
+      : env.DB.prepare('SELECT data FROM observations WHERE team_id = ? AND ts BETWEEN ? AND ? ORDER BY ts LIMIT 50000')
+          .bind(team.id, since, until);
+    const rows = (await stmt.all()).results.map((r) => JSON.parse(r.data));
+    return json({ ok: true, rows: location ? rows.filter((o) => o.locationId === location) : rows });
+  },
+
+  async 'POST /v1/invites'(req, env, team, user) {
+    if (user?.role !== 'admin') return fail(403, 'admins_only');
+    const token = randomToken(24);
+    const now = Date.now();
+    await env.DB.prepare('INSERT INTO invites (id, team_id, created_by, created_at, expires_at) VALUES (?, ?, ?, ?, ?)')
+      .bind(await sha(token), team.id, user.id, now, now + 7 * 86400000).run();
+    return json({ ok: true, invite: token, expiresAt: now + 7 * 86400000 });
+  },
+
+  async 'GET /v1/members'(req, env, team) {
+    const { results } = await env.DB.prepare('SELECT id, email, name, role, created_at FROM users WHERE team_id = ? ORDER BY created_at').bind(team.id).all();
+    return json({ ok: true, members: results });
+  },
+
+  async 'POST /v1/members/remove'(req, env, team, user) {
+    if (user?.role !== 'admin') return fail(403, 'admins_only');
+    const { id } = await readJson(req);
+    if (!id || id === user.id) return fail(400, 'cannot_remove_yourself');
+    const res = await env.DB.prepare('DELETE FROM users WHERE id = ? AND team_id = ?').bind(id, team.id).run();
+    if (!res.meta.changes) return fail(404, 'not_found');
+    await env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(id).run();
+    return json({ ok: true });
+  },
+
   async 'POST /v1/run'(req, env, team) {
     await env.DB.prepare('UPDATE teams SET run_requested_at = ? WHERE id = ?').bind(Date.now(), team.id).run();
     return json({ ok: true });
   },
 };
 
+const PUBLIC = new Set(['/v1/teams', '/v1/auth/signup', '/v1/auth/login', '/v1/auth/logout']);
+const DEVICE_ONLY = new Set(['POST /v1/push']);
+
+// The website: static files from relay/build/web. Build zips and metadata are never served directly.
+async function site(req, env, pathname) {
+  if (req.method !== 'GET' && req.method !== 'HEAD') return fail(405, 'method_not_allowed');
+  const path = pathname === '/' ? '/index.html' : pathname;
+  if (path.includes('..')) return fail(404, 'not_found');
+  const r = await env.ASSETS.fetch(new Request(new URL(`/web${path}`, req.url)));
+  if (!r.ok) return new Response('Not found', { status: 404 });
+  const res = new Response(r.body, r);
+  res.headers.set('X-Content-Type-Options', 'nosniff');
+  res.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin'); // the pincode lookup service asks to know which site is calling
+  res.headers.set('X-Frame-Options', 'DENY');
+  if (path.endsWith('.html')) {
+    res.headers.set('Cache-Control', 'no-cache');
+    res.headers.set('Content-Security-Policy', "default-src 'self'; img-src 'self' https: data:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'self' https://nominatim.openstreetmap.org; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
+  } else res.headers.set('Cache-Control', 'no-cache');
+  return res;
+}
+
 export default {
   async fetch(req, env) {
     if (req.method === 'OPTIONS') return new Response(null, { headers: CORS });
     const { pathname } = new URL(req.url);
+    if (!pathname.startsWith('/v1/')) return site(req, env, pathname);
     const route = routes[`${req.method} ${pathname}`];
     if (!route) return fail(404, 'not_found');
     try {
-      if (pathname === '/v1/teams') return await route(req, env);
-      const team = await teamFor(req, env);
-      if (!team) return fail(401, 'wrong_team_code');
-      return await route(req, env, team);
+      if (PUBLIC.has(pathname)) {
+        // Sign-in forms only from the site's own pages (stops another site signing you in to its account).
+        if (pathname.startsWith('/v1/auth/') && req.headers.get('X-Nazar') !== '1') return fail(403, 'bad_origin');
+        return await route(req, env);
+      }
+      // A device sends the team code; a person on the website has a session cookie.
+      let team = await teamFor(req, env);
+      let user = null;
+      if (!team) {
+        user = await sessionUser(req, env);
+        if (!user) return fail(401, req.headers.get('Authorization') ? 'wrong_team_code' : 'sign_in_required');
+        // Cookies ride along on any request to this site, so changes must come from the site's own
+        // pages: they send this header, which other sites can't add without the browser asking us first.
+        if (req.method !== 'GET' && req.headers.get('X-Nazar') !== '1') return fail(403, 'bad_origin');
+        if (DEVICE_ONLY.has(`${req.method} ${pathname}`)) return fail(403, 'devices_only');
+        team = await teamById(env, user.team_id);
+        if (!team) return fail(401, 'sign_in_required');
+      }
+      return await route(req, env, team, user);
     } catch (e) {
       return fail(e.status || 500, e.status ? e.message : 'server_error');
     }

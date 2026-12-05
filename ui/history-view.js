@@ -1,6 +1,6 @@
 // "Price history" tab: a trend chart per product, and what every product sold at on a chosen day.
 import { $, h, rupees, platformTag, PLATFORM_COLORS } from './shared.js';
-import { getSeries } from '../src/store.js';
+import { getSeries as localSeries } from '../src/store.js';
 import { toSegments, daySummary, segmentAt, startOfDay, formatDuration, DAY_MS, GAP_MS } from '../src/history.js';
 
 // Brand yellows are too faint as thin lines on white.
@@ -23,9 +23,14 @@ const timeLabel = (ts) => new Date(ts).toLocaleTimeString('en-IN', { hour: 'nume
 const isoDay = (ts) => { const d = new Date(ts); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const appsOf = (p) => Object.keys(p?.listings || {}).filter((k) => ctx.platforms[k]);
 
-export async function renderHistory(platforms) {
+// Where readings come from: this browser's own history, or (on the website) the team relay.
+let getSeries = localSeries;
+
+/** data (website): { products, locations, getSeries }; the extension reads its own storage. */
+export async function renderHistory(platforms, data = null) {
   ctx.platforms = platforms;
-  const store = await chrome.storage.local.get(['products', 'locations']);
+  if (data?.getSeries) getSeries = data.getSeries;
+  const store = data || await chrome.storage.local.get(['products', 'locations']);
   ctx.products = store.products || [];
   ctx.locations = store.locations || [];
   const root = $('#history-root');

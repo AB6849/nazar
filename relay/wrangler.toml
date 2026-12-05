@@ -9,8 +9,15 @@ database_id = "ca8b4a16-c2f3-438f-80d6-2024b4a90168"
 
 # Set the key that lets you create teams (once):  npx wrangler secret put SETUP_KEY
 
-# Latest extension build (written by `npm run pack`). Private: only served to a team code, via /v1/update/*.
+# Built by `npm run pack`: the website (build/web, public) and the extension build (private: only served to a team code, via /v1/update/*).
 [assets]
 directory = "./build"
 binding = "ASSETS"
 run_worker_first = true
+
+# The website's own address. Add the domain to this Cloudflare account first (it must show "Active"),
+# then uncomment and run `npx wrangler deploy`.
+# routes = [
+#   { pattern = "nazarapp.online", custom_domain = true },
+#   { pattern = "www.nazarapp.online", custom_domain = true },
+# ]
