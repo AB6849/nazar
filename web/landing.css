@@ -161,11 +161,6 @@ html { scroll-behavior: smooth; }
 .plans ul { list-style: none; margin: 24px 0 0; padding: 24px 0 0; border-top: 1px solid rgba(255, 255, 255, .16); display: grid; gap: 12px; }
 .plans li { padding-left: 28px; position: relative; font-weight: 550; font-size: 15px; }
 .plans li::before { content: ''; position: absolute; left: 3px; top: 5px; width: 12px; height: 7px; border-left: 2px solid var(--glass); border-bottom: 2px solid var(--glass); transform: rotate(-45deg); }
-.plans .pick { color: var(--ink); background: #fff; border-color: #fff; box-shadow: 0 40px 80px -36px rgba(60, 100, 255, .8); }
-.plans .pick .for { color: var(--ink-2); }
-.plans .pick .price { color: var(--accent) !important; }
-.plans .pick ul { border-color: var(--line); }
-.plans .pick li::before { border-color: var(--good); }
 
 /* ---------- faq ---------- */
 .faq { display: grid; grid-template-columns: 1fr 1.600fr; gap: 56px; align-items: start; }
