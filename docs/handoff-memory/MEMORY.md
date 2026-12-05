@@ -1,0 +1,1 @@
+- [Nazar team setup](nazar-team-setup.md) — Windows laptop = server, Macs = viewers, own Cloudflare relay; never remove Nazar from the Mac

@@ -1,0 +1,274 @@
+# Nazar handoff
+
+For a fresh Claude session continuing Nazar on the Windows laptop (`C:\Nazar`, cloned from `AB6849/nazar`). Written 2026-12-05, at version **1.6.8**, commit `e6ed92c`. You have none of the earlier conversation. This file, `docs/`, and the code are the record.
+
+> **Read section 0 first.** This laptop is also the team's live price checker. A careless reload or a second copy of Nazar here breaks what customers see.
+
+---
+
+## 0. Before you touch anything on this laptop
+
+- **This laptop is production.** Its Chrome runs Nazar in "This device checks prices" (server) mode, 24/7, lid closed on the charger. Every price customers see comes from here.
+- **The running extension is not the git clone.** Chrome loads Nazar from:
+  `C:\Nazar\nazar-windows-kit-1.5.0\Nazar\extension - load this folder in Chrome`
+  The folder name says 1.5.0 but the contents are kept current by the auto-updater. Check: `chrome://extensions` → Nazar → Details → Source. **Do not edit files there by hand.** The updater overwrites them, and Nazar reloads itself when the manifest version changes.
+- **If the git clone was put in `C:\Nazar` too**, it sits next to that folder. That's fine as long as the clone is never loaded in Chrome. Confirm where the clone actually is (`git rev-parse --show-toplevel`) before assuming paths.
+- **Never "Load unpacked" the git clone in this Chrome profile.** Each folder gets its own extension ID, storage and alarms. A second copy connected as a server would double-check every shop and double-alert. To try changes, use another Chrome profile (or the Mac), connected as a **viewer** or not connected at all.
+- **The shop logins and delivery addresses** (Amazon, Flipkart, Myntra and others) in this Chrome are what make prices right. Don't clear cookies or sign out.
+
+---
+
+## 1. What Nazar is, who uses it, current state
+
+**Nazar** tracks price, MRP and stock of a brand's products every 10 minutes, per pincode, on:
+- **Quick-commerce apps:** Blinkit, Zepto, Instamart, Flipkart Minutes, Amazon Now, BigBasket, JioMart, DMart.
+- **Marketplaces:** Amazon, Flipkart, Myntra.
+- **Shopify stores.**
+
+It alerts on price changes, stock-outs and restocks, and sales below a "benchmark" (MAP) price. The internal package name is still `qcom-price-tracker`.
+
+**Who uses it:** the owner (GitHub `AB6849`), testing with one brand: a Mamaearth catalogue of about 20 products and one pincode, 560102 (Agara, Bengaluru). The relay team is named **"Test"**. The plan is to sell to brands, one team per brand.
+
+**Architecture** (decided, see section 4):
+
+```
+ Windows laptop (this one)          Cloudflare relay + website              Viewers
+ Chrome extension, SERVER mode ──▶  Worker "nazar-relay" + D1 "nazar"  ◀── Mac Chrome extension (VIEWER mode)
+ checks shops every 10 min          stores history, changes, config   ◀── Customers in any browser (website)
+```
+
+| Part | State |
+|---|---|
+| **Extension** (`manifest.json`, `src/`, `ui/`) | MV3, v1.6.8, working. Server mode on this laptop; viewer mode on the owner's Mac. Popup price table, Settings, Price history, Recent changes, search, desktop notifications, chime. |
+| **Relay** (`relay/`) | Cloudflare Worker + D1, live. Team sync (push/pull/config/run requests), self-update channel, app-fix channel (`/v1/platforms`), Shopify fetch proxy, website accounts. |
+| **Website** (`web/`, served by the relay) | **Live** at `https://nazar-relay.amalbobby306.workers.dev`. Sign in, Prices, Changes, Price history, Products, Pincodes, Team, Account. **No one has signed up on the live site yet**: the owner still has to become admin with the team code. |
+| **Windows kit** (`scripts/windows/`) | `setup.cmd`/`setup.ps1`: power settings for lid-closed running while plugged in, Chrome at startup, hourly updater task. `undo.cmd` reverts it. Installed on this laptop. |
+| **Mac kit** (`scripts/mac/`) | `update.sh` + `Install auto-updates.command` (launchd). Built, but **not used** on the owner's Mac (see section 4). |
+| **Auto-update** | **Extension code:** the relay serves the newest build. This laptop's scheduled task copies it into the extension folder hourly, and the extension's `selfcheck` alarm reloads it within about 5 minutes. **App fixes** (`src/platforms.json`): every team device pulls `/v1/platforms` every 15 minutes, with no reload needed. |
+
+**Version history this session:**
+- 1.6.5: price-source tracing.
+- 1.6.6: fixed the "Rule with id 1000 does not have a unique ID" race.
+- 1.6.7: change-only uploads.
+- 1.6.8: Amazon MRP rule fix.
+
+This laptop was on 1.6.6 and was due to auto-update to 1.6.8 within the hour. **Verify** on `chrome://extensions`.
+
+---
+
+## 2. Everything deployed
+
+**Cloudflare:** the owner's own account (free plan). Workers subdomain `amalbobby306`. Logged in on the Mac via `npx wrangler login`. On this laptop, run `cd relay && npx wrangler login` before any deploy.
+
+| Thing | Name / value |
+|---|---|
+| Worker | `nazar-relay` → `https://nazar-relay.amalbobby306.workers.dev` |
+| D1 database | `nazar`, id `ca8b4a16-c2f3-438f-80d6-2024b4a90168`, binding `DB` (in `relay/wrangler.toml`) |
+| Static assets | `relay/build` (binding `ASSETS`, `run_worker_first = true`). `build/web` is the public website. `nazar.zip`, `windows-kit.zip`, `latest.json` and `platforms.json` are only reachable through authenticated `/v1/update/*` and `/v1/platforms`. |
+| Worker secret | `SETUP_KEY` (lets someone create teams via `POST /v1/teams`). The value is in the owner's password manager, not in git. |
+| DB schema | `relay/schema.sql` for fresh installs. The live DB **has** had `relay/migrations/001-website.sql` applied (users, sessions, invites, `observations.series`, two new indexes). Don't run it again: the `ALTER TABLE` fails a second time. |
+| Domain | **`nazarapp.online` is bought but not connected.** It is not yet a zone on the Cloudflare account. The `routes` block in `relay/wrangler.toml` is commented out until it is. |
+| Teams in D1 | One live team, "Test". The team code (`nzr_…`) is a secret. It was pasted into a chat once, so consider rotating it (no rotate feature exists yet). |
+
+**Live:** relay, sync, updates, app-fix channel and the website at the workers.dev address.
+**Pending:** the custom domain, the first admin signup, web push alerts, and password reset (needs an email provider).
+
+### Commands
+
+Tests (Node 20+; installs `fake-indexeddb`):
+```
+npm install
+npm test
+```
+
+End-to-end tests against a local relay (the relay and website tests skip without `RELAY_URL`):
+```
+cd relay
+npm install
+npx wrangler d1 execute nazar --local --file=schema.sql
+npm run dev
+```
+Then, in a second terminal at the repo root (PowerShell syntax):
+```
+$env:RELAY_URL="http://localhost:8787"; npm test
+```
+The local dev relay needs `relay/.dev.vars` containing `SETUP_KEY=local-dev-setup-key`, which is the value the tests expect.
+
+**Release a new version:**
+1. Bump `"version"` in `manifest.json`. Devices only reload when it changes.
+2. Run `npm test`.
+3. Run `npm run pack`. This builds `dist/*.zip`, `relay/build/` (extension zip, Windows kit, `platforms.json`, `latest.json`, the website) and syncs `.local-installs`.
+4. Run `cd relay && npx wrangler deploy`. This publishes the website and makes the new build available. Team devices pick it up within the hour.
+5. Commit and push.
+
+An app-fix-only change (just `src/platforms.json`) still needs pack + deploy, but no version bump: devices pull it within 15 minutes.
+
+**Connect the domain** (once the owner adds `nazarapp.online` in Cloudflare and switches nameservers at their registrar, and the zone shows **Active**):
+1. Uncomment `routes` in `relay/wrangler.toml`.
+2. Run `npx wrangler deploy`.
+3. Test `https://nazarapp.online/`.
+The cookie is host-only and the Content-Security-Policy is `'self'`, so the site works on any host.
+
+**Read-only look at live data:**
+```
+cd relay
+npx wrangler d1 execute nazar --remote --json --command "SELECT name, server_seen_at, config_version FROM teams"
+```
+Ask before any write or delete on the live database.
+
+---
+
+## 3. Local-only and git-ignored files that matter (names and keys only)
+
+| File | Where | Purpose | Keys |
+|---|---|---|---|
+| `relay/.dev.vars` | repo, git-ignored | Secrets for `wrangler dev` (local relay only) | `SETUP_KEY` (tests expect `local-dev-setup-key`) |
+| `update-config.json` | `C:\Nazar-kit\` on this laptop, ACL'd to the owner | Read by the hourly "Nazar update" scheduled task (`C:\Nazar-kit\update.ps1`) | `relay` (relay URL), `code` (team code, **secret**), `extensionDir` (the folder Chrome loads, see section 0) |
+| `update.log` | `C:\Nazar-kit\` | Updater log: "updated X -> Y" or "update check failed: …" | — |
+| `update.conf` | next to `update.sh` in a Mac kit install (`~/Nazar`) | Mac launchd updater config (unused right now) | `RELAY`, `CODE` (secret), `EXT` |
+| `.local-installs` | repo root, git-ignored | One absolute path per line. `npm run pack` copies the fresh build into each listed folder, manifest last. On the Mac it lists the folder the Mac's Chrome loads Nazar from. On this laptop, **leave it absent** unless you deliberately want pack to overwrite a loaded copy. | — |
+| `dist/`, `relay/build/` | git-ignored | Generated by `npm run pack` | — |
+| `relay/.wrangler/` | git-ignored | Local D1 state for `wrangler dev` | — |
+
+The Windows kit also leaves these on this laptop:
+- the **"Nazar update"** scheduled task (hourly, runs `update.ps1` hidden);
+- a Chrome startup shortcut;
+- power, Wi-Fi and Windows Update tweaks, which `undo.cmd` reverts.
+
+Inside Chrome, `chrome.storage.local` holds the `sync` object (`mode`, `url`, `code`, cursors), plus `settings`, `products`, `locations`, `latest`, `recentEvents`, `runState` and `pushSent`. Price history lives in IndexedDB `qcomTracker`.
+
+---
+
+## 4. Decisions and why (including what we tried and dropped)
+
+**Architecture**
+- **The Windows laptop is the checker; Macs and the website are viewers.** Home Wi-Fi and a real signed-in Chrome get blocked far less than a data-centre server. Shop logins and delivery addresses live in one place. The laptop is free hardware. **Never suggest removing Nazar from the Mac.** The owner treats it as the customer device that must show notifications.
+- **The crawler stays a Chrome extension.** It needs the browser's own sessions, cookies and addresses, the declarativeNetRequest header rewrites for Blinkit, Zepto and Myntra, and a residential IP.
+- **Customers use a website, not the extension.** An unpacked developer-mode extension isn't viable for customers. A website needs no install, updates instantly and works on phones.
+- **Own Cloudflare relay (Worker + D1), free plan.** Chosen over a VPS (a VPS script was discussed, then dropped) and over third-party sync.
+
+**Security**
+- **The team code is a device key.** The relay stores only its SHA-256, never the code.
+- **Website accounts use email and password:**
+  - PBKDF2-SHA256 with 100k iterations (the Workers maximum);
+  - an HttpOnly, SameSite=Lax cookie holding a random token, stored as a SHA-256 hash;
+  - after 6 failed sign-ins, the account locks for 15 minutes;
+  - every cookie-authenticated write must carry an `X-Nazar: 1` header (CSRF protection), and sign-in and sign-up require it too.
+- **Website signup:**
+  - the first admin signs up with the team code;
+  - everyone else joins by single-use invite links valid for 7 days;
+  - `POST /v1/push` is device-only.
+
+**Updates**
+- **Updates arrive through the relay.** Chrome won't let an extension replace its own code, so an OS helper copies files: a Windows scheduled task, or on Mac launchd. The extension's `selfcheck` alarm (every 5 minutes) reloads it when the on-disk manifest version changes and no run is in progress.
+- **Dropped: the Mac launchd updater on the owner's Mac.** macOS privacy protection (TCC) blocks background jobs from writing to `~/Documents`, `Desktop`, `Downloads` and iCloud folders, and it falsely logged success. It was replaced by `pack.sh` syncing `.local-installs` on the dev Mac. The Mac kit still exists for customer Macs, but must be installed in `~/Nazar`.
+- **App fixes (`platforms.json`) are served by the relay** and pulled every 15 minutes, so a broken selector is fixed without a release.
+
+**Data**
+- **Change-only uploads.** The server uploads a check only if price, MRP, stock, error or discontinued status changed, plus one reading per series per hour (`changesOnly` in `src/sync.js`, record kept in `pushSent`). That cuts D1 writes by roughly 6–10×. Chart gaps are drawn only after 75 minutes (`GAP_MS` in `src/history.js`), so hourly readings draw continuous lines.
+
+**Locations and prices**
+- **Per-pincode checks:**
+  - Blinkit and JioMart pass latitude/longitude in headers;
+  - Zepto and Instamart get their location cookies written per pincode, then restored (`src/locations.js`). Zepto's dark store comes from its serviceability API.
+  - Every other app (Amazon, Flipkart, Myntra, Flipkart Minutes, Amazon Now, BigBasket, DMart) prices at the delivery address saved in this laptop's Chrome.
+- **Strict price parsing and alert guards:**
+  - numbers must be bare or carry a currency mark;
+  - a wild jump (a drop to under 30%, a rise past 3×, or below 10% of MRP) must repeat before it's accepted, and is never accepted while out of stock;
+  - no price alerts while out of stock.
+  These were added after a ₹5 out-of-stock price fired false alerts.
+- **Price-source tracing.** Every parsed price records `source.price`/`source.mrp` as `{rule, value, around}`, plus `pageLocation` on Amazon. Hovering a price shows it. This is how mismatches get diagnosed (see section 6).
+- **Shopify stores the server lacks permission for** are fetched through the relay (`/v1/fetch`, restricted to `/products/<handle>.js`).
+
+**Dropped or deferred**
+- **Telegram alerts:** the code exists (`src/telegram.js`), but the owner said "idc about that". Don't extend it.
+- **Not built yet:** licence/trial system, VPS script, Chrome Web Store listing.
+
+**Brand and domain**
+- "Nazar" (the evil-eye amulet: keeping watch). The `.com` and `.online` were taken, so the owner bought **nazarapp.online**. Product name stays "Nazar" everywhere; the domain is only the address.
+
+---
+
+## 5. How the owner likes to work
+
+**Tone and communication**
+- Casual, direct and fast ("bro"). Answer in plain language with short, concrete steps. No jargon walls.
+- When they report a problem, find the cause from data (the relay, logs, live pages) before theorising. They get frustrated by vague answers and by wrong prices. Verify against the live site.
+- Give exact commands to paste, with the right folder paths. They often paste output back. Notice mistakes in it, like a URL pasted where a code was asked for.
+
+**Just do vs ask**
+- **Just do:** build what they ask end to end — implement, test, deploy the relay, update docs — without asking permission at each step.
+- **Ask first:** product or pricing decisions, anything destructive on live data, deleting things, spending money.
+
+**Secrets**
+- Tell them to paste secrets into the terminal or form, never into chat.
+- Never store their cookies or credentials anywhere.
+
+**Avoid hassle**
+- They hate manual steps ("such a hassle to keep unloading new versions"). Prefer solutions that update themselves.
+- Don't re-raise things they rejected: Telegram, removing Nazar from the Mac.
+
+**UI and copy**
+- Brand: "chalk paper" background (`#f6f4ef`), Nazar Cobalt `#1f3db8` accent, cobalt gradient masthead, lowercase **nazar** wordmark. Bricolage Grotesque for headings, Inter for body. Green, amber and red only carry meaning (in stock, below benchmark, out of stock). See `ui/style.css` and `docs/brand/`.
+- Clickable product links everywhere. Search boxes ("/" focuses, Esc clears). Changes highlighted, not buried. Hover tooltips for detail.
+- Copy is short, human and specific: "Out of stock", "₹47 below ₹240", "Checking laptop offline since 2h ago". Prices as `₹1,234` (en-IN).
+- **Phone layout matters** for the website (the product column stays pinned while you swipe through apps).
+
+---
+
+## 6. Known bugs, half-finished work, next steps (priority order)
+
+1. **Connect `nazarapp.online`** (section 2). The owner does the Cloudflare **Add a site** and nameserver change. Then uncomment `routes` and deploy.
+2. **The owner becomes the website admin:** open the site → "set up your team with its team code" → paste the code. Then invite people.
+3. **Confirm this laptop is on 1.6.8.** Check `chrome://extensions` and `C:\Nazar-kit\update.log`. Then check that Amazon MRPs are no longer equal to the price: hover a price and look for `class="…basisPrice"` as the MRP rule.
+4. **Price mismatches vs what people see.** Amazon, Flipkart, Myntra, Flipkart Minutes, Amazon Now, BigBasket and DMart price at **this Chrome's** saved address and login. The owner's Mac was set to Gurgaon 122503, while the tracked pincode is 560102. That explained ₹263 vs ₹297 on Amazon.
+   - Make sure this Chrome is signed in and set to 560102 on each.
+   - **Next feature:** per-pincode support for these apps, like `src/locations.js` does for Zepto and Instamart.
+5. **No password reset on the website.** There's no email provider. Options: an admin-driven reset (an admin generates a one-time reset link, like invites), or adding an email service.
+6. **No alerts on the website.** Next: Web Push (VAPID keys as Worker secrets, a service worker in `web/`, subscriptions in D1, sent from the relay when `/v1/push` brings new events). Email or WhatsApp are alternatives.
+7. **Team code rotation.** Add a relay endpoint (admin-only) that issues a new code and updates the hash. Devices then need the new code: this laptop's extension, `C:\Nazar-kit\update-config.json`, and the Mac.
+8. **CSV product import on the website.** The extension has it (`ui/csv.js`).
+9. **Windows desktop notifications don't appear here, though the chime plays.** Nazar does create them; Windows hides them. Check Focus Assist / Do Not Disturb, Settings → System → Notifications → Google Chrome (banners on). Low priority: this laptop is a server.
+10. **Stale `latest` entries** for a deleted location (`l_mx5rp7ayykjd`) linger in the relay. Prune `latest` keys whose location or product is no longer in the config.
+11. **Scale.** About 3.3 s per check per app; apps run in parallel. The 10-minute window holds about 170 checks per app (~170 products at 1 pincode). Ideas:
+    - per-app check intervals (marketplaces every 30 minutes);
+    - a second checker device with the work split between them;
+    - watch for Amazon, Flipkart or Myntra blocking (the circuit breaker is in `src/runner.js`).
+12. Wrangler 4.86 is pinned in `relay/package.json` (`^4`). An update is available but untested.
+
+**Half-finished or rough edges:**
+- `scripts/pack.sh` is a POSIX shell script (see section 7).
+- The website has no "Show changes only" filter on the Changes page, and no CSV export.
+- The extension's Settings history export reads local IndexedDB only.
+
+---
+
+## 7. Mac-specific things and their Windows equivalents
+
+| Mac thing | What it does | On Windows |
+|---|---|---|
+| `scripts/pack.sh` (`sh`, `zip`, `unzip`, `rsync`, `cp -R`, `mktemp`) | Builds every zip, `relay/build/` and the website, and syncs `.local-installs` | Use **Git Bash** (comes with Git for Windows) and install `zip`/`unzip` there, or **WSL**. Without `zip`, write `scripts/pack.ps1` with the same steps using `Compress-Archive`, keeping the same paths. `rsync` is only used for `.local-installs` (leave it empty or absent here). |
+| `relay/setup.sh` | One-time relay creation (already done; don't rerun for the live relay) | Git Bash, if ever needed for a new relay |
+| `scripts/mac/update.sh` + `Install auto-updates.command` (launchd `com.nazar.update`, reads `update.conf`) | Hourly self-update on customer Macs | Already covered by `scripts/windows/update.ps1` + the "Nazar update" scheduled task (reads `update-config.json`) |
+| macOS privacy protection (TCC) blocking `~/Documents`, `~/Desktop`, `~/Downloads`, iCloud | Why Mac installs must live in `~/Nazar` | No equivalent, but **avoid OneDrive-synced folders** (`Documents` is often redirected to OneDrive). Loading from there caused "Manifest file is missing" before. Use plain `C:\` paths. |
+| `pmset` (`sudo pmset -c disablesleep 1`), dark wakes | Mac staying awake with the lid closed | `scripts/windows/setup.ps1` handles it with `powercfg`: lid action "do nothing" and no sleep on AC, Wi-Fi power saving off, Windows Update active hours and no auto-reboot while signed in |
+| `.local-installs` on the Mac lists `~/Documents/nazar-1.5.0` | Dev Mac's viewer copy, updated by pack | This laptop's live copy updates through the scheduled task. Don't add it to `.local-installs` unless you mean to push untested builds into production. |
+| Line endings | — | `.ps1` and `.cmd` files must stay **ASCII with CRLF** (PowerShell 5 misreads UTF-8 without BOM; `.cmd` needs CRLF). Keep `core.autocrlf` sensible and don't add non-ASCII characters to them. |
+| Shell examples in docs use `VAR=x cmd` | — | PowerShell: `$env:VAR="x"; cmd` |
+
+---
+
+## Map of the code
+
+| Area | Files |
+|---|---|
+| Background worker, alarms, messages | `src/background.js` |
+| One check cycle | `src/runner.js` |
+| Fetching and parsing | `src/engine/` |
+| Per-app config | `src/platforms.json` |
+| Team sync (server push, viewer pull, config, change-only uploads) | `src/sync.js` |
+| Relay routes | `relay/src/index.js` |
+| Website accounts | `relay/src/auth.js` |
+| Website | `web/app.js` (single page, hash routes; reuses `ui/shared.js`, `ui/history-view.js`, `src/latest.js`, `src/history.js` and others via `relay/build/web/ext/`) |
+| Docs | `docs/TEAM-SYNC.md`, `docs/WINDOWS-SETUP.md`, `docs/WEBSITE.md` |
+| Earlier assistant's project memory | `docs/handoff-memory/` |
