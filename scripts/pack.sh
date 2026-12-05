@@ -34,7 +34,7 @@ mkdir -p relay/build/web/ext/ui relay/build/web/ext/icons
 cp web/* relay/build/web/
 cp -R src relay/build/web/ext/src
 cp ui/shared.js ui/history-view.js ui/geo.js ui/style.css relay/build/web/ext/ui/
-cp icons/mark.svg relay/build/web/ext/icons/
+cp icons/mark.svg icons/wordmark.svg relay/build/web/ext/icons/
 echo "relay/build/nazar.zip ($VERSION) and the website ready: cd relay && npx wrangler deploy  to publish them"
 
 # Mac kit for customer Macs: the extension + a one-time "auto-updates" installer.

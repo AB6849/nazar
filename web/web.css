@@ -6,7 +6,7 @@ body { min-height: 100vh; }
 
 .shell { max-width: 1240px; margin: 0 auto; padding: 24px 24px 64px; }
 header.site { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 18px; }
-header.site .team { font-size: 13px; color: #cfd7ff; margin-top: 2px; }
+header.site .team { font-size: 13px; color: #cfd7ff; margin-top: 7px; }
 header.site .who { font-size: 13px; color: #dfe5ff; }
 nav.tabs { display: flex; gap: 4px; padding: 4px; background: var(--tint); border-radius: 12px; margin-bottom: 20px; overflow-x: auto; scrollbar-width: none; }
 nav.tabs a { height: 36px; display: inline-flex; align-items: center; color: var(--ink-2); font-weight: 550; font-size: 14px; padding: 0 16px; border-radius: 9px; text-decoration: none; white-space: nowrap; }

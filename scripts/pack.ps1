@@ -94,7 +94,7 @@ New-Item (Join-Path $web 'ext/ui'), (Join-Path $web 'ext/icons') -ItemType Direc
 Get-ChildItem (Join-Path $root 'web') -File | Copy-Item -Destination $web
 Copy-Item (Join-Path $root 'src') (Join-Path $web 'ext/src') -Recurse
 Copy-Into 'ui/shared.js', 'ui/history-view.js', 'ui/geo.js', 'ui/style.css' (Join-Path $web 'ext/ui')
-Copy-Into 'icons/mark.svg' (Join-Path $web 'ext/icons')
+Copy-Into 'icons/mark.svg', 'icons/wordmark.svg' (Join-Path $web 'ext/icons')
 Write-Host "relay/build/nazar.zip ($version) and the website ready: cd relay; npx wrangler deploy  to publish them"
 
 # Mac kit for customer Macs: the extension + a one-time "auto-updates" installer.

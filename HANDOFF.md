@@ -209,7 +209,7 @@ Inside Chrome, `chrome.storage.local` holds the `sync` object (`mode`, `url`, `c
 - Don't re-raise things they rejected: Telegram, removing Nazar from the Mac.
 
 **UI and copy**
-- Brand: "chalk paper" background (`#f6f4ef`), Nazar Cobalt `#1f3db8` accent, cobalt gradient masthead, lowercase **nazar** wordmark. Bricolage Grotesque for headings, Inter for body. Green, amber and red only carry meaning (in stock, below benchmark, out of stock). See `ui/style.css` and `docs/brand/`.
+- Brand: "chalk paper" background (`#f6f4ef`), Nazar Cobalt `#1f3db8` accent, cobalt gradient masthead, the logo is the drawn word **nazar** with an eye (ring + pupil) in each a: `icons/wordmark.svg`, shown through the `.wordmark` CSS class in the current text colour. No separate eye symbol next to it. The square icon (`icons/mark.svg`, `icon*.png`) is the eye-a on cobalt. Sheet: `docs/brand/wordmark.html`. Bricolage Grotesque for headings, Inter for body. Green, amber and red only carry meaning (in stock, below benchmark, out of stock). See `ui/style.css` and `docs/brand/`.
 - Clickable product links everywhere. Search boxes ("/" focuses, Esc clears). Changes highlighted, not buried. Hover tooltips for detail.
 - Copy is short, human and specific: "Out of stock", "₹47 below ₹240", "Checking laptop offline since 2h ago". Prices as `₹1,234` (en-IN).
 - **Phone layout matters** for the website (the product column stays pinned while you swipe through apps).

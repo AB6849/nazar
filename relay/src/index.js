@@ -348,7 +348,8 @@ const DEVICE_ONLY = new Set(['POST /v1/push']);
 // The website: static files from relay/build/web. Build zips and metadata are never served directly.
 async function site(req, env, pathname) {
   if (req.method !== 'GET' && req.method !== 'HEAD') return fail(405, 'method_not_allowed');
-  const path = pathname === '/' ? '/index.html' : pathname;
+  // "/" is the public landing page; "/app" is the signed-in app (its links are relative, so it must not end in a slash).
+  const path = pathname === '/' ? '/index.html' : pathname === '/app' ? '/app.html' : pathname;
   if (path.includes('..')) return fail(404, 'not_found');
   const r = await env.ASSETS.fetch(new Request(new URL(`/web${path}`, req.url)));
   if (!r.ok) return new Response('Not found', { status: 404 });

@@ -103,7 +103,6 @@ function shell(active) {
   app.replaceChildren(h('div', { class: 'shell' },
     h('header', { class: 'site masthead' },
       h('div', { class: 'brand' },
-        h('span', { class: 'brand-mark' }, h('img', { src: 'ext/icons/mark.svg', alt: '' })),
         h('div', {}, h('h1', { class: 'wordmark', 'aria-label': 'Nazar' }, 'nazar'), h('div', { class: 'team' }, me.team.name))),
       h('span', { class: 'spacer' }),
       h('a', { href: '#/account', class: 'who', style: 'color:inherit;text-decoration:none' }, me.user.name || me.user.email)),
@@ -116,8 +115,7 @@ function shell(active) {
 function authBox(title, sub, form, alt) {
   app.replaceChildren(h('div', { class: 'auth' }, h('div', { class: 'box' },
     h('div', { class: 'masthead' }, h('div', { class: 'brand' },
-      h('span', { class: 'brand-mark' }, h('img', { src: 'ext/icons/mark.svg', alt: '' })),
-      h('div', {}, h('h1', { class: 'wordmark' }, 'nazar'), h('div', { class: 'brand-sub' }, sub)))),
+      h('div', {}, h('h1', { class: 'wordmark', 'aria-label': 'Nazar' }, 'nazar'), h('div', { class: 'brand-sub' }, sub)))),
     h('div', { class: 'card stack' }, h('h2', {}, title), form),
     alt ? h('p', { class: 'alt' }, alt) : null)));
 }
@@ -517,7 +515,7 @@ async function team() {
         } }, 'Remove') : null))),
       admin ? h('div', { class: 'row' }, h('button', { class: 'primary', onclick: async () => {
         const { invite } = await api('POST', '/v1/invites');
-        const url = `${location.origin}/#/join/${invite}`;
+        const url = `${location.origin}/app#/join/${invite}`;
         const input = h('input', { value: url, readonly: true, onclick: (e) => e.target.select() });
         linkBox.replaceChildren(h('div', { class: 'stack' },
           h('div', { class: 'invite-link' }, input, h('button', { onclick: async (e) => { await navigator.clipboard.writeText(url); e.target.textContent = 'Copied'; } }, 'Copy')),

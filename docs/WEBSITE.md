@@ -9,6 +9,8 @@ The checking laptop (the extension in "This device checks prices" mode) keeps do
 
 ## Pages
 
+`nazarapp.online` itself is the public landing page (`web/index.html`). The app people sign in to is at `nazarapp.online/app` (`web/app.html`), with these pages:
+
 - **Prices**: every product on every app at a pincode, with recent changes highlighted. Hover a price to see where on the app's page it was read. **Run now** asks the laptop to check.
 - **Changes**: price moves, stock-outs and restocks, newest first, each linking to the product.
 - **Price history**: trend per product and what everything sold at on any day.
