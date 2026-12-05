@@ -58,7 +58,7 @@ This laptop was on 1.6.6 and was due to auto-update to 1.6.8 within the hour. **
 
 ## 2. Everything deployed
 
-**Cloudflare:** the owner's `amalbobby9295@gmail.com` account (free plan), which also holds the `nazarapp.online` domain. The relay was moved there from the `amalbobby306` account on 2026-12-05, with its data. Wrangler on the Windows laptop is logged in to it; on any other machine run `cd relay && npx wrangler login` as that email before a deploy, or the deploy fails (or lands in the wrong account).
+**Cloudflare:** the owner's `amalbobby9295@gmail.com` account (free plan), which also holds the `nazarapp.online` domain. The relay was moved there from the `amalbobby306` account on 2026-12-05, with its data. Wrangler on the Windows laptop and on the owner's Mac is logged in to it; on any other machine run `cd relay && npx wrangler login` as that email before a deploy, or the deploy fails (or lands in the wrong account).
 
 | Thing | Name / value |
 |---|---|
@@ -218,7 +218,7 @@ Inside Chrome, `chrome.storage.local` holds the `sync` object (`mode`, `url`, `c
 
 ## 6. Known bugs, half-finished work, next steps (priority order)
 
-1. ~~Connect `nazarapp.online`~~ Done 2026-12-05 (relay moved to the `amalbobby9295` Cloudflare account; see section 2). Still to do there: set the `SETUP_KEY` secret in the new account, repoint the Mac, delete the old worker and database in the `amalbobby306` account.
+1. ~~Connect `nazarapp.online`~~ Done 2026-12-05 (relay moved to the `amalbobby9295` Cloudflare account; see section 2). The owner's Mac is repointed to `https://nazarapp.online` (viewer mode) and on 1.6.9, and its wrangler is logged in to the `amalbobby9295` account (1.6.9 was deployed from it on 2026-12-05). Still to do there: set the `SETUP_KEY` secret in the new account (checked 2026-12-05: none set, so `POST /v1/teams` can't create teams yet), and delete the old worker and database in the `amalbobby306` account.
 2. **The owner becomes the website admin:** open the site → "set up your team with its team code" → paste the code. Then invite people.
 3. **Confirm this laptop is on 1.6.8.** Check `chrome://extensions` and `C:\Nazar-kit\update.log`. Then check that Amazon MRPs are no longer equal to the price: hover a price and look for `class="…basisPrice"` as the MRP rule.
 4. **Price mismatches vs what people see.** Amazon, Flipkart, Myntra, Flipkart Minutes, Amazon Now, BigBasket and DMart price at **this Chrome's** saved address and login. The owner's Mac was set to Gurgaon 122503, while the tracked pincode is 560102. That explained ₹263 vs ₹297 on Amazon.
