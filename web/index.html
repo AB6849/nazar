@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Nazar · An eye on every price</title>
-  <meta name="description" content="Nazar watches your products' price, MRP and stock on Blinkit, Zepto, Instamart, Amazon, Flipkart, Myntra and more, every 10 minutes, pincode by pincode." />
+  <title>Nazar · Price and stock tracking for brands</title>
+  <meta name="description" content="Nazar tracks your products' price, MRP and stock on Blinkit, Zepto, Instamart, Amazon, Flipkart, Myntra and more, every 10 minutes, pincode by pincode." />
   <link rel="icon" href="ext/icons/mark.svg" type="image/svg+xml" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Inter:wght@400;500;600;700&display=swap" />
@@ -14,237 +14,242 @@
 </head>
 <body class="landing">
 
-  <div class="masthead hero">
-    <header class="top wrap">
-      <a class="brand" href="/" aria-label="Nazar home">
-        <span class="wordmark">nazar</span>
-      </a>
-      <nav aria-label="Sections">
-        <a href="#tool">The tool</a>
-        <a href="#apps">Apps</a>
-        <a href="#how">How it works</a>
-        <a href="#pricing">Pricing</a>
-      </nav>
-    </header>
+  <header class="nav" id="nav">
+    <a class="brand" href="/" aria-label="Nazar home"><span class="wordmark">nazar</span></a>
+    <nav aria-label="Sections">
+      <a href="#product">Product</a>
+      <a href="#apps">Apps</a>
+      <a href="#how">How it works</a>
+      <a href="#pricing">Pricing</a>
+      <a href="#faq">FAQ</a>
+    </nav>
+  </header>
 
-    <div class="hero-body wrap">
-      <div class="hero-copy">
-        <p class="eyebrow">Price and stock tracking for brands</p>
-        <h1>An eye on<br />every price.</h1>
-        <p class="lede">Nazar checks what your products sell for on Blinkit, Zepto, Instamart, Amazon, Flipkart and more. Every 10 minutes, pincode by pincode.</p>
-        <div class="row">
-          <a class="cta light" href="#tool">See the tool</a>
-          <a class="cta onblue" href="#pricing">Pricing</a>
+  <section class="hero">
+    <div class="wrap hero-copy">
+      <h1>Every price. Every app.<br />Every 10 minutes.</h1>
+      <p class="lede">Nazar tracks what your products sell for on Blinkit, Zepto, Instamart, Amazon, Flipkart and more, pincode by pincode, and shows you the moment something changes.</p>
+    </div>
+
+    <!-- The Prices page, with sample data -->
+    <div class="wrap">
+      <div class="frame" role="img" aria-label="The Nazar Prices page, with sample data: four products across five apps, with a price drop and a stock-out highlighted">
+        <div class="frame-bar" aria-hidden="true"><i></i><i></i><i></i><span>nazarapp.online/app</span></div>
+        <div class="mock" aria-hidden="true">
+          <div class="mock-side">
+            <span class="wordmark">nazar</span>
+            <span class="on">Prices</span><span>Changes</span><span>Price history</span><span>Products</span><span>Pincodes</span><span>Team</span>
+          </div>
+          <div class="mock-main">
+            <div class="mock-head">
+              <b>Prices</b>
+              <span class="pill neutral">560102 · Bengaluru</span>
+              <span class="spacer"></span>
+              <span class="live">Checked 4 min ago</span>
+            </div>
+            <div class="mock-note"><b>3 changes</b> across 2 products in the last 24 hours, highlighted below.</div>
+            <div class="table-scroll">
+              <table>
+                <thead>
+                  <tr><th>Product</th><th><i class="d blinkit"></i>Blinkit</th><th><i class="d zepto"></i>Zepto</th><th><i class="d instamart"></i>Instamart</th><th><i class="d amazon"></i>Amazon</th><th><i class="d flipkart"></i>Flipkart</th></tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td class="product"><div class="name">Vitamin C face wash, 100 ml</div><div class="bench">Benchmark ₹240</div></td>
+                    <td><b>₹249</b> <s>₹299</s></td>
+                    <td class="changed"><b>₹229</b> <s>₹299</s><div><span class="chg down">▼ ₹20 (8%)</span> <span class="pill map">₹11 below ₹240</span></div></td>
+                    <td><b>₹249</b> <s>₹299</s></td>
+                    <td><b>₹254</b> <s>₹299</s></td>
+                    <td><b>₹249</b> <s>₹299</s></td>
+                  </tr>
+                  <tr>
+                    <td class="product"><div class="name">Onion hair oil, 250 ml</div><div class="bench">Benchmark ₹380</div></td>
+                    <td><b>₹399</b> <s>₹449</s></td>
+                    <td><b>₹399</b> <s>₹449</s></td>
+                    <td class="oos"><span class="pill oos">Out of stock</span><div class="muted small">since 2h ago</div></td>
+                    <td><b>₹389</b> <s>₹449</s></td>
+                    <td class="changed"><b>₹405</b> <s>₹449</s><div><span class="chg up">▲ ₹16 (4%)</span></div></td>
+                  </tr>
+                  <tr>
+                    <td class="product"><div class="name">Daily sunscreen SPF 50, 80 g</div><div class="bench">Benchmark ₹450</div></td>
+                    <td><b>₹474</b> <s>₹499</s></td>
+                    <td><b>₹474</b> <s>₹499</s></td>
+                    <td><b>₹469</b> <s>₹499</s></td>
+                    <td><b>₹474</b> <s>₹499</s></td>
+                    <td><b>₹474</b> <s>₹499</s></td>
+                  </tr>
+                  <tr>
+                    <td class="product"><div class="name">Aloe vera gel, 300 ml</div><div class="bench">Benchmark ₹180</div></td>
+                    <td><b>₹189</b> <s>₹225</s></td>
+                    <td><b>₹189</b> <s>₹225</s></td>
+                    <td><b>₹185</b> <s>₹225</s></td>
+                    <td><b>₹199</b> <s>₹225</s></td>
+                    <td><b>₹189</b> <s>₹225</s></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
         </div>
-      </div>
-      <div class="amulet" aria-hidden="true">
-        <svg viewBox="0 0 320 320">
-          <circle cx="160" cy="160" r="156" fill="none" stroke="rgba(255,255,255,.14)" />
-          <circle cx="160" cy="160" r="132" fill="#0b1a63" stroke="rgba(255,255,255,.3)" stroke-width="1.5" />
-          <circle cx="160" cy="160" r="98" fill="#f6f4ef" />
-          <g id="iris">
-            <circle cx="160" cy="160" r="62" fill="#8fd3e8" />
-            <circle cx="160" cy="160" r="30" fill="#12141a" />
-            <circle cx="173" cy="146" r="9" fill="#fff" />
-          </g>
-        </svg>
       </div>
     </div>
-  </div>
+  </section>
 
   <main>
-    <!-- The Prices page, lifted over the hero -->
-    <section class="wrap shot" id="tool" aria-label="The Prices page">
-      <div class="frame">
-        <div class="frame-bar"><i></i><i></i><i></i><span>nazar · Prices</span></div>
-        <div class="sample-bar">
-          <b>Prices</b>
-          <span class="pill neutral">560102 · Bengaluru</span>
-          <span class="spacer"></span>
-          <span class="muted small">Checked 4 min ago</span>
-        </div>
-        <div class="table-scroll">
-          <table>
-            <thead>
-              <tr><th>Product</th><th>Blinkit</th><th>Zepto</th><th>Instamart</th><th>Amazon</th><th>Flipkart</th></tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td class="product"><div class="name">Vitamin C face wash, 100 ml</div><div class="bench">Benchmark ₹240</div></td>
-                <td><b>₹249</b> <s>₹299</s></td>
-                <td class="changed"><b>₹229</b> <s>₹299</s><div><span class="chg down">↓ ₹20</span> <span class="pill map">₹11 below ₹240</span></div></td>
-                <td><b>₹249</b> <s>₹299</s></td>
-                <td><b>₹254</b> <s>₹299</s></td>
-                <td><b>₹249</b> <s>₹299</s></td>
-              </tr>
-              <tr>
-                <td class="product"><div class="name">Onion hair oil, 250 ml</div><div class="bench">Benchmark ₹380</div></td>
-                <td><b>₹399</b> <s>₹449</s></td>
-                <td><b>₹399</b> <s>₹449</s></td>
-                <td class="oos"><span class="pill oos">Out of stock</span><div class="muted small">since 2h ago</div></td>
-                <td><b>₹389</b> <s>₹449</s></td>
-                <td class="changed"><b>₹405</b> <s>₹449</s><div><span class="chg up">↑ ₹16</span></div></td>
-              </tr>
-              <tr>
-                <td class="product"><div class="name">Daily sunscreen SPF 50, 80 g</div><div class="bench">Benchmark ₹450</div></td>
-                <td><b>₹474</b> <s>₹499</s></td>
-                <td><b>₹474</b> <s>₹499</s></td>
-                <td><b>₹469</b> <s>₹499</s></td>
-                <td><b>₹474</b> <s>₹499</s></td>
-                <td><b>₹474</b> <s>₹499</s></td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-      <p class="caption">The Prices page, with sample data.</p>
-    </section>
-
-    <section class="wrap facts" aria-label="Nazar in numbers">
-      <div><b>10 min</b><span>between checks, all day</span></div>
-      <div><b>11 apps</b><span>plus your Shopify store</span></div>
-      <div><b>Per pincode</b><span>because quick commerce differs by area</span></div>
-      <div><b>3 things</b><span>price, MRP and stock, every time</span></div>
+    <!-- Apps -->
+    <section class="wrap apps" id="apps">
+      <p class="kicker">Checks the apps your customers buy on</p>
+      <ul>
+        <li><i class="d blinkit"></i>Blinkit</li>
+        <li><i class="d zepto"></i>Zepto</li>
+        <li><i class="d instamart"></i>Instamart</li>
+        <li><i class="d fkm"></i>Flipkart Minutes</li>
+        <li><i class="d amazon"></i>Amazon Now</li>
+        <li><i class="d bigbasket"></i>BigBasket</li>
+        <li><i class="d jiomart"></i>JioMart</li>
+        <li><i class="d dmart"></i>DMart</li>
+        <li><i class="d amazon"></i>Amazon</li>
+        <li><i class="d flipkart"></i>Flipkart</li>
+        <li><i class="d myntra"></i>Myntra</li>
+        <li><i class="d shopify"></i>Your Shopify store</li>
+      </ul>
     </section>
 
     <!-- What the tool does -->
-    <section class="wrap feature">
-      <div class="copy">
-        <p class="eyebrow">Changes</p>
-        <h2>Know the moment something moves.</h2>
-        <p>Price drops, price rises, stock-outs and restocks land in one list, newest first. Each one links straight to the product on the app, so you can check it yourself.</p>
+    <section class="wrap product" id="product">
+      <div class="head reveal">
+        <h2>One screen for every price you care about.</h2>
+        <p class="sub">Nazar reads price, MRP and stock straight from each app's product page, then keeps a record of every change.</p>
       </div>
-      <div class="art card feed" aria-label="Sample list of changes">
-        <div class="ev"><span class="when">11:40</span><span class="pf">Zepto</span><div><b>Vitamin C face wash, 100 ml</b><div class="detail"><span class="chg down">↓ ₹20</span> ₹249 → ₹229</div></div></div>
-        <div class="ev"><span class="when">11:10</span><span class="pf">Instamart</span><div><b>Onion hair oil, 250 ml</b><div class="detail"><span class="pill oos">Out of stock</span></div></div></div>
-        <div class="ev"><span class="when">10:50</span><span class="pf">Flipkart</span><div><b>Onion hair oil, 250 ml</b><div class="detail"><span class="chg up">↑ ₹16</span> ₹389 → ₹405</div></div></div>
-        <div class="ev"><span class="when">09:30</span><span class="pf">Blinkit</span><div><b>Daily sunscreen SPF 50, 80 g</b><div class="detail"><span class="pill ok">Back in stock</span> ₹474</div></div></div>
-      </div>
-    </section>
 
-    <section class="wrap feature flip">
-      <div class="copy">
-        <p class="eyebrow">Benchmark price</p>
-        <h2>Spot anyone selling below your line.</h2>
-        <p>Set a benchmark price for each product. When an app sells under it, Nazar marks the cell and tells you by how much: “₹11 below ₹240”.</p>
-      </div>
-      <div class="art card bench-art" aria-label="Sample benchmark comparison">
-        <div class="bench-row"><span>Blinkit</span><i style="--w:83%"></i><b>₹249</b></div>
-        <div class="bench-row under"><span>Zepto</span><i style="--w:76%"></i><b>₹229</b></div>
-        <div class="bench-row"><span>Instamart</span><i style="--w:83%"></i><b>₹249</b></div>
-        <div class="bench-row"><span>Amazon</span><i style="--w:85%"></i><b>₹254</b></div>
-        <div class="bench-row"><span>Flipkart</span><i style="--w:83%"></i><b>₹249</b></div>
-        <div class="bench-line"><em>Benchmark ₹240</em></div>
-      </div>
-    </section>
+      <div class="bento">
+        <article class="tile t-changes reveal">
+          <h3>Know the moment something moves</h3>
+          <p>Price drops, rises, stock-outs and restocks in one list, newest first. Each links to the product on the app.</p>
+          <div class="art feed" aria-label="Sample list of changes">
+            <div class="ev"><span class="when">11:40</span><span class="pf"><i class="d zepto"></i>Zepto</span><div><b>Vitamin C face wash, 100 ml</b><div class="detail"><span class="chg down">▼ ₹20</span> ₹249 → ₹229</div></div></div>
+            <div class="ev"><span class="when">11:10</span><span class="pf"><i class="d instamart"></i>Instamart</span><div><b>Onion hair oil, 250 ml</b><div class="detail"><span class="pill oos">Out of stock</span></div></div></div>
+            <div class="ev"><span class="when">10:50</span><span class="pf"><i class="d flipkart"></i>Flipkart</span><div><b>Onion hair oil, 250 ml</b><div class="detail"><span class="chg up">▲ ₹16</span> ₹389 → ₹405</div></div></div>
+            <div class="ev"><span class="when">09:30</span><span class="pf"><i class="d blinkit"></i>Blinkit</span><div><b>Daily sunscreen SPF 50, 80 g</b><div class="detail"><span class="pill ok">Back in stock</span> ₹474</div></div></div>
+          </div>
+        </article>
 
-    <section class="wrap feature">
-      <div class="copy">
-        <p class="eyebrow">Price history</p>
-        <h2>See the whole month, not just today.</h2>
-        <p>A trend line for every product on every app, with stock-outs shown as gaps. Pick any day to see what everything sold at.</p>
-      </div>
-      <div class="art card chart" aria-label="Sample price history chart">
-        <svg viewBox="0 0 480 240" role="img" aria-label="Two price lines over four weeks">
-          <g stroke="#e6e3dc"><path d="M40 40H470M40 100H470M40 160H470M40 220H470" /></g>
-          <g font-size="11" fill="#737a87" font-family="Inter, sans-serif">
-            <text x="8" y="44">₹260</text><text x="8" y="104">₹250</text><text x="8" y="164">₹240</text><text x="8" y="224">₹230</text>
-            <text x="40" y="238">Week 1</text><text x="150" y="238">Week 2</text><text x="262" y="238">Week 3</text><text x="372" y="238">Week 4</text>
-          </g>
-          <path d="M40 160H470" stroke="#a85a06" stroke-dasharray="4 5" />
-          <path d="M40 106H130V76H215V106H330V106H470" fill="none" stroke="#1f3db8" stroke-width="2.5" stroke-linejoin="round" />
-          <path d="M40 106H95V136H185V106H250" fill="none" stroke="#0e5a72" stroke-width="2.5" stroke-linejoin="round" />
-          <path d="M300 106H390V226H470" fill="none" stroke="#0e5a72" stroke-width="2.5" stroke-linejoin="round" />
-          <circle cx="470" cy="106" r="4" fill="#1f3db8" /><circle cx="470" cy="226" r="4" fill="#0e5a72" />
-        </svg>
-        <div class="legend"><span class="k a">Blinkit</span><span class="k b">Zepto</span><span class="k c">Benchmark</span></div>
-      </div>
-    </section>
+        <article class="tile t-bench reveal">
+          <h3>Spot anyone selling below your line</h3>
+          <p>Set a benchmark price per product. Nazar flags every app that goes under it, and by how much.</p>
+          <div class="art bench-art" aria-label="Sample benchmark comparison">
+            <div class="bench-row"><span>Blinkit</span><i style="--w:83%"></i><b>₹249</b></div>
+            <div class="bench-row under"><span>Zepto</span><i style="--w:76%"></i><b>₹229</b></div>
+            <div class="bench-row"><span>Instamart</span><i style="--w:83%"></i><b>₹249</b></div>
+            <div class="bench-row"><span>Amazon</span><i style="--w:85%"></i><b>₹254</b></div>
+            <div class="bench-row"><span>Flipkart</span><i style="--w:83%"></i><b>₹249</b></div>
+            <div class="bench-line"><em>Benchmark ₹240</em></div>
+          </div>
+        </article>
 
-    <!-- Apps -->
-    <section class="wrap apps" id="apps">
-      <p class="eyebrow">Where Nazar looks</p>
-      <h2>The apps your customers actually buy on.</h2>
-      <div class="app-groups">
-        <div>
-          <h3>Quick commerce</h3>
-          <ul><li>Blinkit</li><li>Zepto</li><li>Instamart</li><li>Flipkart Minutes</li><li>Amazon Now</li><li>BigBasket</li><li>JioMart</li><li>DMart</li></ul>
-        </div>
-        <div>
-          <h3>Marketplaces</h3>
-          <ul><li>Amazon</li><li>Flipkart</li><li>Myntra</li></ul>
-        </div>
-        <div>
-          <h3>Your own store</h3>
-          <ul><li>Shopify stores</li></ul>
-        </div>
+        <article class="tile t-history reveal">
+          <h3>See the whole month, not just today</h3>
+          <p>A trend line per product on every app, with stock-outs shown as gaps. Pick any day to see what everything sold at.</p>
+          <div class="art chart" aria-label="Sample price history chart">
+            <svg viewBox="0 0 480 220" role="img" aria-label="Two price lines over four weeks against a benchmark">
+              <g stroke="#ecebe6"><path d="M40 30H470M40 86H470M40 142H470M40 198H470" /></g>
+              <g font-size="11" fill="#737a87" font-family="Inter, sans-serif">
+                <text x="6" y="34">₹260</text><text x="6" y="90">₹250</text><text x="6" y="146">₹240</text><text x="6" y="202">₹230</text>
+              </g>
+              <path d="M40 142H470" stroke="#a85a06" stroke-dasharray="4 5" />
+              <path class="draw" pathLength="1" d="M40 92H130V64H215V92H470" fill="none" stroke="#1f3db8" stroke-width="2.5" stroke-linejoin="round" />
+              <path class="draw" pathLength="1" d="M40 92H95V120H185V92H250" fill="none" stroke="#0e5a72" stroke-width="2.5" stroke-linejoin="round" />
+              <path class="draw" pathLength="1" d="M300 92H390V204H470" fill="none" stroke="#0e5a72" stroke-width="2.5" stroke-linejoin="round" />
+              <circle cx="470" cy="92" r="4" fill="#1f3db8" /><circle cx="470" cy="204" r="4" fill="#0e5a72" />
+            </svg>
+            <div class="legend"><span class="k a">Blinkit</span><span class="k b">Zepto</span><span class="k c">Benchmark</span></div>
+          </div>
+        </article>
+
+        <article class="tile t-pins reveal">
+          <h3>Pincode by pincode</h3>
+          <p>Quick-commerce apps price and stock each area separately. Nazar checks every pincode you add, so you see what a shopper there sees.</p>
+          <div class="art pins" aria-label="The same product at three pincodes">
+            <div class="pin-head"><b>Vitamin C face wash, 100 ml</b><span class="pf"><i class="d blinkit"></i>Blinkit</span></div>
+            <div class="pin"><span>560102 · Bengaluru</span><b>₹249</b><span class="pill ok">In stock</span></div>
+            <div class="pin"><span>400050 · Mumbai</span><b>₹239</b><span class="pill map">₹1 below ₹240</span></div>
+            <div class="pin"><span>122002 · Gurugram</span><b>₹249</b><span class="pill oos">Out of stock</span></div>
+          </div>
+        </article>
       </div>
     </section>
 
     <!-- How it works -->
     <section class="wrap how" id="how">
-      <p class="eyebrow">How it works</p>
-      <h2>Set up once. Then just look.</h2>
+      <div class="head reveal">
+        <h2>Set up once. Then just look.</h2>
+      </div>
       <ol>
-        <li><b>Paste your product links</b>One link per app for each product. Nazar reads the name and pack size from the page.</li>
-        <li><b>Add your pincodes</b>Quick-commerce prices and stock differ by area, so each pincode is checked on its own.</li>
-        <li><b>Nazar keeps watch</b>Every 10 minutes it reads price, MRP and stock from each app and records what changed.</li>
-        <li><b>Your team looks any time</b>In any browser or on a phone. Nothing to install.</li>
+        <li class="reveal"><b>Paste your product links</b><span>One link per app for each product. Nazar works out which app it is from the link.</span></li>
+        <li class="reveal"><b>Add your pincodes</b><span>Each pincode is checked on its own, because prices and stock differ by area.</span></li>
+        <li class="reveal"><b>Nazar keeps checking</b><span>Every 10 minutes it reads price, MRP and stock from each app and records what changed.</span></li>
+        <li class="reveal"><b>Your team looks any time</b><span>Prices, changes and history, in any browser or on a phone.</span></li>
       </ol>
     </section>
 
     <!-- Pricing -->
     <section class="wrap pricing" id="pricing">
-      <p class="eyebrow">Pricing</p>
-      <h2>Sized to your catalogue.</h2>
-      <p class="sub">Every plan checks every 10 minutes on all the apps, with changes, price history and benchmark prices included.</p>
+      <div class="head reveal">
+        <h2>Sized to your catalogue.</h2>
+        <p class="sub">Every plan checks every 10 minutes on all the apps, with changes, price history and benchmark prices included.</p>
+      </div>
       <div class="plans">
-        <article>
+        <article class="reveal">
           <h3>Starter</h3>
           <p class="for">One city, a focused range.</p>
-          <ul><li>Up to 50 products</li><li>1 pincode</li><li>3 team members</li></ul>
           <p class="price">Price on request</p>
+          <ul><li>Up to 50 products</li><li>1 pincode</li><li>3 team members</li><li>All apps, every 10 minutes</li></ul>
         </article>
-        <article class="pick">
+        <article class="pick reveal">
           <h3>Growth</h3>
           <p class="for">Your full catalogue across your main cities.</p>
-          <ul><li>Up to 150 products</li><li>5 pincodes</li><li>10 team members</li></ul>
           <p class="price">Price on request</p>
+          <ul><li>Up to 150 products</li><li>5 pincodes</li><li>10 team members</li><li>All apps, every 10 minutes</li></ul>
         </article>
-        <article>
+        <article class="reveal">
           <h3>Scale</h3>
           <p class="for">Large catalogues, many cities.</p>
-          <ul><li>More than 150 products</li><li>As many pincodes as you need</li><li>Unlimited team members</li></ul>
           <p class="price">Price on request</p>
+          <ul><li>More than 150 products</li><li>As many pincodes as you need</li><li>Unlimited team members</li><li>All apps, every 10 minutes</li></ul>
         </article>
       </div>
     </section>
 
-    <!-- Brand -->
-    <section class="story">
-      <div class="wrap">
-        <svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="30" fill="#1f3db8"/><circle cx="32" cy="32" r="21" fill="#f6f4ef"/><circle cx="32" cy="32" r="13" fill="#8fd3e8"/><circle cx="32" cy="32" r="6" fill="#12141a"/></svg>
-        <p class="big">A nazar is the blue eye that keeps watch.</p>
-        <p>It hangs in shops, homes and cars so that someone is always looking out. We built this one to look out for your prices.</p>
+    <!-- FAQ -->
+    <section class="wrap faq" id="faq">
+      <div class="head reveal">
+        <h2>Good to know</h2>
+      </div>
+      <div class="qa reveal">
+        <details open><summary>How fresh are the prices?</summary><p>Every product is checked on every app every 10 minutes. The page shows when the last check ran.</p></details>
+        <details><summary>Does my team install anything?</summary><p>No. Nazar opens in any browser, and it's laid out for phones too.</p></details>
+        <details><summary>Why pincodes?</summary><p>Quick-commerce apps price and stock each area separately. Nazar checks each pincode you add on its own, so you see what a shopper there sees.</p></details>
+        <details><summary>Which apps does it cover?</summary><p>Blinkit, Zepto, Instamart, Flipkart Minutes, Amazon Now, BigBasket, JioMart, DMart, Amazon, Flipkart, Myntra, and Shopify stores.</p></details>
+        <details><summary>How do I get it?</summary><p>Nazar is invite-only right now. Brands are being added one at a time.</p></details>
       </div>
     </section>
 
-    <section class="wrap faq">
-      <h2>Good to know</h2>
-      <dl>
-        <div><dt>How fresh are the prices?</dt><dd>Every product is checked on every app every 10 minutes. The page shows when the last check ran.</dd></div>
-        <div><dt>Does my team install anything?</dt><dd>No. Nazar opens in any browser, and it's laid out for phones too.</dd></div>
-        <div><dt>Why pincodes?</dt><dd>Quick-commerce apps price and stock each area separately. Nazar checks each pincode you add on its own, so you see what a shopper there sees.</dd></div>
-        <div><dt>How do I get it?</dt><dd>Nazar is invite-only right now. Brands are being added one at a time.</dd></div>
-      </dl>
+    <section class="closing">
+      <div class="wrap reveal">
+        <h2>Know your prices before your customers do.</h2>
+        <p>Invite-only for now. Brands are being added one at a time.</p>
+      </div>
     </section>
   </main>
 
-  <footer class="foot wrap">
-    <a class="brand" href="/" aria-label="Nazar home">
-      <span class="wordmark">nazar</span>
-    </a>
-    <span class="muted small">An eye on every price.</span>
+  <footer class="foot">
+    <div class="wrap">
+      <a class="brand" href="/" aria-label="Nazar home"><span class="wordmark">nazar</span></a>
+      <nav aria-label="Footer">
+        <a href="#product">Product</a><a href="#apps">Apps</a><a href="#how">How it works</a><a href="#pricing">Pricing</a><a href="#faq">FAQ</a>
+      </nav>
+      <span class="copy">© 2026 Nazar</span>
+    </div>
   </footer>
 </body>
 </html>

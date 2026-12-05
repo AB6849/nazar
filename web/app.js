@@ -98,16 +98,39 @@ async function route() {
   }
 }
 
+// The pages in the sidebar: address, name, one line on what the page is for, and its icon.
+const NAV = [
+  ['', 'Prices', 'What every app is selling your products for right now.', '<path d="M3 4h8.500l9.500 9.500-7.500 7.500L4 12V4z"/><circle cx="8" cy="8.500" r="1.300"/>'],
+  ['changes', 'Changes', 'Price moves, stock-outs and restocks, newest first.', '<path d="M3 12h4l3-7 4 14 3-7h4"/>'],
+  ['history', 'Price history', 'How each price has moved, and what everything sold at on any day.', '<path d="M4 4v16h16"/><path d="M8 15l4-5 3 3 5-6"/>'],
+  ['products', 'Products', 'The products Nazar tracks and where it finds them.', '<path d="M3 8l9-5 9 5v8l-9 5-9-5V8z"/><path d="M3 8l9 5 9-5M12 13v8"/>'],
+  ['pincodes', 'Pincodes', 'The areas where prices and stock are checked.', '<path d="M12 21s7-6.200 7-11a7 7 0 1 0-14 0c0 4.800 7 11 7 11z"/><circle cx="12" cy="10" r="2.500"/>'],
+  ['team', 'Team', 'Who has access, and how often Nazar checks.', '<circle cx="9" cy="8" r="3.500"/><path d="M2.500 20a6.500 6.500 0 0 1 13 0M16 4.800a3.500 3.500 0 0 1 0 6.400M18 14.500a6.500 6.500 0 0 1 3.500 5.500"/>'],
+];
+
+function icon(paths) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.innerHTML = paths;
+  return svg;
+}
+
 function shell(active) {
-  const tabs = [['', 'Prices'], ['changes', 'Changes'], ['history', 'Price history'], ['products', 'Products'], ['pincodes', 'Pincodes'], ['team', 'Team']];
-  app.replaceChildren(h('div', { class: 'shell' },
-    h('header', { class: 'site masthead' },
-      h('div', { class: 'brand' },
-        h('div', {}, h('h1', { class: 'wordmark', 'aria-label': 'Nazar' }, 'nazar'), h('div', { class: 'team' }, me.team.name))),
+  const name = me.user.name || me.user.email;
+  const [, title, sub] = NAV.find(([k]) => k === active) || ['', 'Your account', 'Your sign-in details.'];
+  app.replaceChildren(h('div', { class: 'app-shell' },
+    h('aside', { class: 'side' },
+      h('a', { class: 'side-brand', href: '#/', 'aria-label': 'Nazar' }, h('span', { class: 'wordmark' }, 'nazar')),
+      h('nav', { class: 'side-nav', 'aria-label': 'Pages' }, NAV.map(([k, label, , paths]) =>
+        h('a', { href: `#/${k}`, class: k === active ? 'active' : '', 'aria-current': k === active ? 'page' : null }, icon(paths), h('span', {}, label)))),
       h('span', { class: 'spacer' }),
-      h('a', { href: '#/account', class: 'who', style: 'color:inherit;text-decoration:none' }, me.user.name || me.user.email)),
-    h('nav', { class: 'tabs' }, tabs.map(([k, label]) => h('a', { href: `#/${k}`, class: k === active ? 'active' : '' }, label))),
-    h('main', { id: 'page' }, h('div', { class: 'empty' }, 'Loading…'))));
+      h('a', { href: '#/account', class: `side-user${active === 'account' ? ' active' : ''}`, title: 'Your account' },
+        h('span', { class: 'avatar' }, name.trim()[0].toUpperCase()),
+        h('span', { class: 'who' }, h('b', {}, name), h('small', {}, me.team.name)))),
+    h('div', { class: 'main' },
+      h('header', { class: 'pagebar' }, h('h1', {}, title), h('p', {}, sub)),
+      h('main', { id: 'page', 'data-page': active || 'prices' }, h('div', { class: 'empty' }, 'Loading…')))));
 }
 
 // ---------- sign in ----------
@@ -240,7 +263,7 @@ function drawPrices() {
   const shown = ordered.filter((p) => matchesQuery(p, view.q));
   $('#q-count').replaceChildren(...(view.q ? [h('b', {}, String(shown.length)), ` of ${ordered.length}`] : []));
 
-  grid.replaceChildren(
+  grid.replaceChildren(...[
     changeCount ? h('div', { class: 'changes-bar' },
       h('span', {}, h('b', {}, `${changeCount} change${changeCount > 1 ? 's' : ''}`), ` across ${changed.length} product${changed.length > 1 ? 's' : ''} in the last 24 hours, highlighted below.`),
       h('span', { class: 'spacer' }),
@@ -256,7 +279,8 @@ function drawPrices() {
             p.sku ? h('div', { class: 'sub' }, highlight(p.sku, view.q)) : null,
             p.map ? h('div', { class: 'bench', title: 'Your benchmark (minimum) price. Apps selling below it are flagged.' }, 'Benchmark ', h('b', {}, rupees(p.map))) : null))),
         used.map((k) => priceCell(p, k, latest[keyFor(p, k)]))))
-        : h('tr', {}, h('td', { colspan: used.length + 1 }, h('div', { class: 'empty' }, h('b', {}, `No products match "${view.q}"`), 'Try part of the name or the SKU.'))))))));
+        : h('tr', {}, h('td', { colspan: used.length + 1 }, h('div', { class: 'empty' }, h('b', {}, `No products match "${view.q}"`), 'Try part of the name or the SKU.'))))))),
+  ].filter(Boolean));
 }
 
 function priceCell(product, key, o) {

@@ -4,15 +4,31 @@ body { min-height: 100vh; }
 .boot .brand-mark { width: 48px; height: 48px; animation: pulse 1.2s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: .5; } }
 
-.shell { max-width: 1240px; margin: 0 auto; padding: 24px 24px 64px; }
-header.site { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 18px; }
-header.site .team { font-size: 13px; color: #cfd7ff; margin-top: 7px; }
-header.site .who { font-size: 13px; color: #dfe5ff; }
-nav.tabs { display: flex; gap: 4px; padding: 4px; background: var(--tint); border-radius: 12px; margin-bottom: 20px; overflow-x: auto; scrollbar-width: none; }
-nav.tabs a { height: 36px; display: inline-flex; align-items: center; color: var(--ink-2); font-weight: 550; font-size: 14px; padding: 0 16px; border-radius: 9px; text-decoration: none; white-space: nowrap; }
-nav.tabs a:hover { background: rgba(255,255,255,.7); color: var(--accent-hover); }
-nav.tabs a.active { background: var(--accent); color: #fff; box-shadow: 0 2px 8px rgba(31,61,184,.3); }
-nav.tabs .count { margin-left: 6px; font-size: 11px; font-weight: 700; background: var(--red); color: #fff; border-radius: 999px; padding: 1px 7px; }
+/* The app: a sidebar that stays put, and a main column that uses the whole width of the screen. */
+.app-shell { display: grid; grid-template-columns: 248px minmax(0, 1fr); min-height: 100vh; }
+.side { position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; gap: 4px; padding: 22px 14px 14px; background: var(--surface); border-right: 1px solid var(--line); }
+.side-brand { display: block; padding: 4px 10px 22px; text-decoration: none; }
+.side-brand .wordmark { font-size: 25px; color: var(--accent); }
+.side-nav { display: grid; gap: 2px; }
+.side-nav a { display: flex; align-items: center; gap: 11px; height: 38px; padding: 0 10px; border-radius: 9px; color: var(--ink-2); font-weight: 550; font-size: 14px; text-decoration: none; white-space: nowrap; }
+.side-nav svg { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; opacity: .75; }
+.side-nav a:hover { background: var(--surface-2); color: var(--ink); }
+.side-nav a.active { background: var(--accent-soft); color: var(--accent-hover); font-weight: 650; }
+.side-nav a.active svg { opacity: 1; }
+.side-nav a:focus-visible, .side-user:focus-visible { outline: none; box-shadow: var(--focus); }
+.side-user { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; text-decoration: none; color: var(--ink); border-top: 1px solid transparent; }
+.side-user:hover, .side-user.active { background: var(--surface-2); }
+.side-user .avatar { width: 32px; height: 32px; flex: none; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: #fff; font-weight: 700; font-size: 13px; }
+.side-user .who { min-width: 0; display: grid; }
+.side-user b { font-size: 13.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.side-user small { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.main { min-width: 0; padding: 28px 36px 64px; }
+.pagebar { margin-bottom: 22px; }
+.pagebar h1 { font-size: 26px; font-weight: 800; letter-spacing: -0.03em; }
+.pagebar p { color: var(--muted); font-size: 14px; margin-top: 3px; }
+/* Forms and lists read better at a set width; the tables take everything. */
+#page[data-page=pincodes], #page[data-page=team], #page[data-page=changes] { max-width: 980px; }
 
 .toolbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
 .toolbar > #find, .toolbar > #pfind { flex: 1; min-width: 220px; }
@@ -97,10 +113,21 @@ nav.tabs .count { margin-left: 6px; font-size: 11px; font-weight: 700; backgroun
 
 #history-root .hx-chart { min-height: 280px; }
 
+/* Phones and narrow windows: the sidebar becomes a bar across the top, with the pages in a row you can swipe. */
+@media (max-width: 900px) {
+  .app-shell { display: block; }
+  .side { position: sticky; z-index: 5; height: auto; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 0; padding: 10px 12px 0; border-right: none; border-bottom: 1px solid var(--line); }
+  .side-brand { padding: 4px 4px; }
+  .side-brand .wordmark { font-size: 22px; }
+  .side-user { order: 2; padding: 4px; }
+  .side-user .who { display: none; }
+  .side-nav { order: 3; flex-basis: 100%; display: flex; gap: 2px; margin-top: 8px; padding-bottom: 8px; overflow-x: auto; scrollbar-width: none; }
+  .side-nav a { height: 34px; }
+  .main { padding: 18px 14px 48px; }
+  .pagebar { margin-bottom: 16px; }
+  .pagebar h1 { font-size: 22px; }
+}
 @media (max-width: 720px) {
-  .shell { padding: 12px 12px 48px; }
-  header.site { gap: 10px; }
-  header.site .brand-sub { display: none; }
   .prod-row { grid-template-columns: 1fr; gap: 10px; }
   .actions { justify-content: flex-start; }
   .form-grid { grid-template-columns: 1fr; }
