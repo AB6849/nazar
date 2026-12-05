@@ -3,6 +3,12 @@
 html { scroll-behavior: smooth; }
 .landing { --night: #060a1f; --night-2: #0c1233; min-height: 100vh; overflow-x: hidden; color: #fff;
   background: linear-gradient(180deg, var(--night) 0, var(--night-2) 900px, #111c5c 46%, var(--night-2) 78%, var(--night) 100%); }
+/* A faint grid behind the whole page, from the top to the footer, fading out at the left and right edges */
+.landing { position: relative; }
+.landing::before { content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(rgba(255, 255, 255, .05) 1px, transparent 1px) 0 0 / 100% 64px, linear-gradient(90deg, rgba(255, 255, 255, .05) 1px, transparent 1px) 50% 0 / 64px 100%;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent); mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent); }
+.landing > .hero, .landing > main, .landing > .foot { position: relative; }
 .wrap { max-width: 1200px; margin: 0 auto; padding-left: 28px; padding-right: 28px; }
 .landing main > section { margin-top: 128px; scroll-margin-top: 96px; }
 .landing h2 { font-size: clamp(30px, 3.800vw, 48px); line-height: 1.06; font-weight: 800; letter-spacing: -0.035em; text-wrap: balance; }
@@ -43,11 +49,6 @@ html { scroll-behavior: smooth; }
     radial-gradient(900px 520px at 50% -8%, rgba(47, 82, 214, .62), transparent 68%),
     radial-gradient(620px 380px at 88% 30%, rgba(143, 211, 232, .14), transparent 70%),
     radial-gradient(620px 380px at 8% 44%, rgba(31, 61, 184, .32), transparent 70%); }
-/* A faint grid, fading out from the top */
-.hero::before { content: ''; position: absolute; inset: 0; pointer-events: none;
-  background: linear-gradient(rgba(255, 255, 255, .055) 1px, transparent 1px) 0 0 / 100% 64px, linear-gradient(90deg, rgba(255, 255, 255, .055) 1px, transparent 1px) 50% 0 / 64px 100%;
-  -webkit-mask-image: radial-gradient(ellipse 75% 62% at 50% 18%, #000 20%, transparent 78%); mask-image: radial-gradient(ellipse 75% 62% at 50% 18%, #000 20%, transparent 78%); }
-.hero > * { position: relative; }
 .hero h1 { margin: 0 auto; max-width: 15ch; font-size: clamp(44px, 7vw, 92px); line-height: .98; font-weight: 800; letter-spacing: -0.045em; color: #fff; text-wrap: balance; }
 .hero .lede { margin: 26px auto 0; max-width: 60ch; font-size: clamp(17px, 1.500vw, 20px); line-height: 1.55; color: #c3cbea; }
 
