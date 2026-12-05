@@ -3,8 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test test/",
-    "pack": "sh scripts/pack.sh"
+    "test": "node --test test/*.test.mjs",
+    "pack": "node -e \"require('child_process').execSync(process.platform==='win32'?'powershell -NoProfile -ExecutionPolicy Bypass -File scripts/pack.ps1':'sh scripts/pack.sh',{stdio:'inherit'})\""
   },
   "devDependencies": {
     "fake-indexeddb": "^6.2.8"

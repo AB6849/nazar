@@ -247,7 +247,7 @@ Inside Chrome, `chrome.storage.local` holds the `sync` object (`mode`, `url`, `c
 
 | Mac thing | What it does | On Windows |
 |---|---|---|
-| `scripts/pack.sh` (`sh`, `zip`, `unzip`, `rsync`, `cp -R`, `mktemp`) | Builds every zip, `relay/build/` and the website, and syncs `.local-installs` | Use **Git Bash** (comes with Git for Windows) and install `zip`/`unzip` there, or **WSL**. Without `zip`, write `scripts/pack.ps1` with the same steps using `Compress-Archive`, keeping the same paths. `rsync` is only used for `.local-installs` (leave it empty or absent here). |
+| `scripts/pack.sh` (`sh`, `zip`, `unzip`, `rsync`, `cp -R`, `mktemp`) | Builds every zip, `relay/build/` and the website, and syncs `.local-installs` | **Done:** `scripts/pack.ps1` builds the same files with no extra tools, and `npm run pack` picks the right script for the OS. Keep the two scripts in step. `.gitattributes` keeps LF line endings in the working tree so a Windows build matches a Mac one. Leave `.local-installs` empty or absent here. |
 | `relay/setup.sh` | One-time relay creation (already done; don't rerun for the live relay) | Git Bash, if ever needed for a new relay |
 | `scripts/mac/update.sh` + `Install auto-updates.command` (launchd `com.nazar.update`, reads `update.conf`) | Hourly self-update on customer Macs | Already covered by `scripts/windows/update.ps1` + the "Nazar update" scheduled task (reads `update-config.json`) |
 | macOS privacy protection (TCC) blocking `~/Documents`, `~/Desktop`, `~/Downloads`, iCloud | Why Mac installs must live in `~/Nazar` | No equivalent, but **avoid OneDrive-synced folders** (`Documents` is often redirected to OneDrive). Loading from there caused "Manifest file is missing" before. Use plain `C:\` paths. |

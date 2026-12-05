@@ -1,0 +1,7 @@
+# Same bytes on every machine: LF in the working tree, so a build packed on Windows matches one packed on a Mac
+# (CRLF in update.sh or the .command file would break them on a Mac).
+* text=auto eol=lf
+# Windows scripts are committed with CRLF and must stay that way (PowerShell 5 and cmd need it).
+*.ps1 -text
+*.cmd -text
+*.csv -text
