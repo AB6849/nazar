@@ -1,17 +1,21 @@
 /* The public home page (nazarapp.online): shows the product and the pricing. No sign-in here; the app is at /app.
    Builds on the extension's look in ext/ui/style.css. */
 html { scroll-behavior: smooth; }
-.landing { --night: #060a1f; --night-2: #0c1233; min-height: 100vh; overflow-x: hidden; background: var(--bg); }
+.landing { --night: #060a1f; --night-2: #0c1233; min-height: 100vh; overflow-x: hidden; color: #fff;
+  background: linear-gradient(180deg, var(--night) 0, var(--night-2) 900px, #111c5c 46%, var(--night-2) 78%, var(--night) 100%); }
 .wrap { max-width: 1200px; margin: 0 auto; padding-left: 28px; padding-right: 28px; }
 .landing main > section { margin-top: 128px; scroll-margin-top: 96px; }
 .landing h2 { font-size: clamp(30px, 3.800vw, 48px); line-height: 1.06; font-weight: 800; letter-spacing: -0.035em; text-wrap: balance; }
 .landing h3 { font-family: var(--display); font-size: 20px; font-weight: 700; letter-spacing: -0.02em; margin: 0; }
-.landing p { color: var(--ink-2); }
+.landing h2 { color: #fff; }
+.landing p { color: #c3cbea; }
+.tile p { color: var(--ink-2); }
 .head { max-width: 720px; }
 .head .sub { font-size: 18px; line-height: 1.55; margin-top: 16px; }
 
 /* App colour dots, as in the product */
 .d { display: inline-block; width: 9px; height: 9px; border-radius: 50%; flex: none; margin-right: 7px; background: #9aa0a6; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .08); }
+.apps .d { box-shadow: 0 0 0 1.5px rgba(255, 255, 255, .55); }
 .d.blinkit { background: #f8cb46; } .d.zepto { background: #6b2bd9; } .d.instamart { background: #fc8019; } .d.fkm { background: #ffc200; }
 .d.amazon { background: #232f3e; } .d.flipkart { background: #2874f0; } .d.myntra { background: #ff3f6c; } .d.bigbasket { background: #84c225; }
 .d.jiomart { background: #0078ad; } .d.dmart { background: #0b8a45; } .d.shopify { background: #95bf47; }
@@ -38,8 +42,7 @@ html { scroll-behavior: smooth; }
   background:
     radial-gradient(900px 520px at 50% -8%, rgba(47, 82, 214, .62), transparent 68%),
     radial-gradient(620px 380px at 88% 30%, rgba(143, 211, 232, .14), transparent 70%),
-    radial-gradient(620px 380px at 8% 44%, rgba(31, 61, 184, .32), transparent 70%),
-    linear-gradient(var(--night), var(--night-2)); }
+    radial-gradient(620px 380px at 8% 44%, rgba(31, 61, 184, .32), transparent 70%); }
 /* A faint grid, fading out from the top */
 .hero::before { content: ''; position: absolute; inset: 0; pointer-events: none;
   background: linear-gradient(rgba(255, 255, 255, .055) 1px, transparent 1px) 0 0 / 100% 64px, linear-gradient(90deg, rgba(255, 255, 255, .055) 1px, transparent 1px) 50% 0 / 64px 100%;
@@ -84,14 +87,15 @@ html { scroll-behavior: smooth; }
 
 /* ---------- apps ---------- */
 .landing main > .apps { margin-top: 0; padding-top: 88px; text-align: center; }
-.kicker { font-size: 14px; font-weight: 600; color: var(--muted) !important; }
+.kicker { font-size: 14px; font-weight: 600; color: #9aa4cf !important; }
 .apps ul { list-style: none; margin: 22px auto 0; padding: 0; max-width: 940px; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
-.apps li { display: inline-flex; align-items: center; height: 40px; padding: 0 16px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); font-weight: 600; font-size: 14.500px; box-shadow: 0 1px 2px rgba(20, 22, 28, .04); }
+.apps li { display: inline-flex; align-items: center; height: 40px; padding: 0 16px; border-radius: 999px; background: rgba(255, 255, 255, .07); border: 1px solid rgba(255, 255, 255, .14); color: #fff; font-weight: 600; font-size: 14.500px; }
 
 /* ---------- product: a grid of what it does ---------- */
 .bento { margin-top: 48px; display: grid; grid-template-columns: repeat(12, 1fr); gap: 18px; }
 .tile { display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--line); border-radius: 22px; padding: 30px 30px 0; overflow: hidden; box-shadow: 0 1px 2px rgba(20, 22, 28, .04); transition: box-shadow .3s, border-color .3s, opacity .7s cubic-bezier(.2, .7, .2, 1), transform .7s cubic-bezier(.2, .7, .2, 1); }
-.tile:hover { border-color: #c9d1f3; box-shadow: 0 24px 50px -28px rgba(31, 61, 184, .4); }
+.tile { color: var(--ink); border-color: transparent; }
+.tile:hover { box-shadow: 0 30px 60px -28px rgba(60, 100, 255, .65); }
 .tile > p { margin-top: 8px; font-size: 15.500px; line-height: 1.55; max-width: 52ch; }
 .tile .art { margin-top: 26px; flex: 1; }
 .t-changes, .t-pins { grid-column: span 7; }
@@ -140,47 +144,47 @@ html { scroll-behavior: smooth; }
 /* ---------- how it works ---------- */
 .how ol { list-style: none; counter-reset: step; margin: 48px 0 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; }
 .how li { counter-increment: step; position: relative; padding: 0 28px 0 0; }
-.how li::before { content: counter(step); display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--accent); color: #fff; font-family: var(--display); font-weight: 800; font-size: 17px; margin-bottom: 22px; box-shadow: 0 8px 18px -8px rgba(31, 61, 184, .7); }
+.how li::before { content: counter(step); display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: #fff; color: var(--accent); font-family: var(--display); font-weight: 800; font-size: 17px; margin-bottom: 22px; }
 /* The line that joins one step to the next */
-.how li::after { content: ''; position: absolute; top: 20px; left: 52px; right: 12px; border-top: 2px dashed var(--line-strong); }
+.how li::after { content: ''; position: absolute; top: 20px; left: 52px; right: 12px; border-top: 2px dashed rgba(255, 255, 255, .22); }
 .how li:last-child::after { display: none; }
 .how li b { display: block; font-family: var(--display); font-size: 19px; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 8px; }
-.how li span { color: var(--ink-2); font-size: 15.500px; line-height: 1.55; }
+.how li span { color: #c3cbea; font-size: 15.500px; line-height: 1.55; }
 
 /* ---------- pricing ---------- */
 .plans { margin-top: 48px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; align-items: stretch; }
-.plans article { position: relative; display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--line); border-radius: 22px; padding: 32px; }
+.plans article { position: relative; display: flex; flex-direction: column; background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .14); border-radius: 22px; padding: 32px; }
 .plans h3 { font-size: 24px; font-weight: 800; letter-spacing: -0.03em; }
 .plans .for { margin-top: 6px; min-height: 3em; font-size: 15.500px; }
-.plans .price { margin-top: 18px; font-family: var(--display); font-weight: 800; font-size: 28px; letter-spacing: -0.03em; color: var(--ink) !important; }
-.plans ul { list-style: none; margin: 24px 0 0; padding: 24px 0 0; border-top: 1px solid var(--line); display: grid; gap: 12px; }
+.plans .price { margin-top: 18px; font-family: var(--display); font-weight: 800; font-size: 28px; letter-spacing: -0.03em; color: #fff !important; }
+.plans ul { list-style: none; margin: 24px 0 0; padding: 24px 0 0; border-top: 1px solid rgba(255, 255, 255, .16); display: grid; gap: 12px; }
 .plans li { padding-left: 28px; position: relative; font-weight: 550; font-size: 15px; }
-.plans li::before { content: ''; position: absolute; left: 3px; top: 5px; width: 12px; height: 7px; border-left: 2px solid var(--good); border-bottom: 2px solid var(--good); transform: rotate(-45deg); }
-.plans .pick { color: #fff; border-color: transparent; background: radial-gradient(420px 260px at 80% -10%, rgba(143, 211, 232, .28), transparent 70%), linear-gradient(160deg, var(--accent), var(--accent-hover)); box-shadow: 0 40px 70px -36px rgba(20, 42, 134, .8); }
-.plans .pick .for { color: #d5dcff; }
-.plans .pick .price { color: #fff !important; }
-.plans .pick ul { border-color: rgba(255, 255, 255, .22); }
-.plans .pick li::before { border-color: var(--glass); }
+.plans li::before { content: ''; position: absolute; left: 3px; top: 5px; width: 12px; height: 7px; border-left: 2px solid var(--glass); border-bottom: 2px solid var(--glass); transform: rotate(-45deg); }
+.plans .pick { color: var(--ink); background: #fff; border-color: #fff; box-shadow: 0 40px 80px -36px rgba(60, 100, 255, .8); }
+.plans .pick .for { color: var(--ink-2); }
+.plans .pick .price { color: var(--accent) !important; }
+.plans .pick ul { border-color: var(--line); }
+.plans .pick li::before { border-color: var(--good); }
 
 /* ---------- faq ---------- */
 .faq { display: grid; grid-template-columns: 1fr 1.600fr; gap: 56px; align-items: start; }
-.qa details { border-top: 1px solid var(--line-strong); }
-.qa details:last-child { border-bottom: 1px solid var(--line-strong); }
-.qa summary { list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 22px 0; cursor: pointer; font-family: var(--display); font-weight: 700; font-size: 19px; letter-spacing: -0.015em; color: var(--ink); margin: 0 !important; }
+.qa details { border-top: 1px solid rgba(255, 255, 255, .18); }
+.qa details:last-child { border-bottom: 1px solid rgba(255, 255, 255, .18); }
+.qa summary { list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 22px 0; cursor: pointer; font-family: var(--display); font-weight: 700; font-size: 19px; letter-spacing: -0.015em; color: #fff; margin: 0 !important; }
 .qa summary::-webkit-details-marker { display: none; }
-.qa summary::after { content: ''; flex: none; width: 10px; height: 10px; margin-right: 6px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg); transition: transform .2s; }
+.qa summary::after { content: ''; flex: none; width: 10px; height: 10px; margin-right: 6px; border-right: 2px solid #9aa4cf; border-bottom: 2px solid #9aa4cf; transform: rotate(45deg); transition: transform .2s; }
 .qa details[open] summary::after { transform: rotate(-135deg); }
-.qa summary:hover { color: var(--accent); }
+.qa summary:hover { color: var(--glass); }
 .qa summary:focus-visible { outline: none; box-shadow: var(--focus); border-radius: 6px; }
 .qa details p { padding: 0 40px 24px 0; font-size: 16px; line-height: 1.6; max-width: 62ch; }
 
 /* ---------- closing ---------- */
 .landing main > .closing { position: relative; overflow: hidden; margin-top: 128px; padding: 112px 0; text-align: center; color: #fff;
-  background: radial-gradient(760px 380px at 50% 118%, rgba(47, 82, 214, .7), transparent 70%), linear-gradient(var(--night-2), var(--night)); }
+  border-top: 1px solid rgba(255, 255, 255, .08); background: radial-gradient(760px 380px at 50% 118%, rgba(47, 82, 214, .7), transparent 70%); }
 .closing h2 { max-width: 18ch; margin: 0 auto; font-size: clamp(34px, 5vw, 64px); color: #fff; }
 .closing p { margin-top: 20px; font-size: 18px; color: #b9c2e6; }
 
-.foot { background: var(--night); border-top: 1px solid rgba(255, 255, 255, .08); }
+.foot { border-top: 1px solid rgba(255, 255, 255, .08); }
 .foot .wrap { display: flex; align-items: center; gap: 24px; flex-wrap: wrap; padding-top: 30px; padding-bottom: 34px; }
 .foot .brand { text-decoration: none; }
 .foot .wordmark { font-size: 22px; color: #fff; }
