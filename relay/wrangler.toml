@@ -1,11 +1,21 @@
 name = "nazar-relay"
 main = "src/index.js"
 compatibility_date = "2026-05-01"
+# Everything (website, extension, updaters) uses nazarapp.online. Say so outright: leaving this line out lets wrangler guess.
+workers_dev = false
+preview_urls = false
+
+# The website's own address (the domain must show "Active" on this Cloudflare account).
+# Keep this above the [[d1_databases]] and [assets] sections, or it is read as part of them and ignored.
+routes = [
+  { pattern = "nazarapp.online", custom_domain = true },
+  { pattern = "www.nazarapp.online", custom_domain = true },
+]
 
 [[d1_databases]]
 binding = "DB"
 database_name = "nazar"
-database_id = "ca8b4a16-c2f3-438f-80d6-2024b4a90168"
+database_id = "05f7830d-3f75-4674-8ca5-189bf19d8839"
 
 # Set the key that lets you create teams (once):  npx wrangler secret put SETUP_KEY
 
@@ -14,10 +24,3 @@ database_id = "ca8b4a16-c2f3-438f-80d6-2024b4a90168"
 directory = "./build"
 binding = "ASSETS"
 run_worker_first = true
-
-# The website's own address. Add the domain to this Cloudflare account first (it must show "Active"),
-# then uncomment and run `npx wrangler deploy`.
-# routes = [
-#   { pattern = "nazarapp.online", custom_domain = true },
-#   { pattern = "www.nazarapp.online", custom_domain = true },
-# ]

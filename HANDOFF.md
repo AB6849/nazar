@@ -41,7 +41,7 @@ It alerts on price changes, stock-outs and restocks, and sales below a "benchmar
 |---|---|
 | **Extension** (`manifest.json`, `src/`, `ui/`) | MV3, v1.6.8, working. Server mode on this laptop; viewer mode on the owner's Mac. Popup price table, Settings, Price history, Recent changes, search, desktop notifications, chime. |
 | **Relay** (`relay/`) | Cloudflare Worker + D1, live. Team sync (push/pull/config/run requests), self-update channel, app-fix channel (`/v1/platforms`), Shopify fetch proxy, website accounts. |
-| **Website** (`web/`, served by the relay) | **Live** at `https://nazar-relay.amalbobby306.workers.dev`. Sign in, Prices, Changes, Price history, Products, Pincodes, Team, Account. **No one has signed up on the live site yet**: the owner still has to become admin with the team code. |
+| **Website** (`web/`, served by the relay) | **Live** at `https://nazarapp.online`. Sign in, Prices, Changes, Price history, Products, Pincodes, Team, Account. **No one has signed up on the live site yet**: the owner still has to become admin with the team code. |
 | **Windows kit** (`scripts/windows/`) | `setup.cmd`/`setup.ps1`: power settings for lid-closed running while plugged in, Chrome at startup, hourly updater task. `undo.cmd` reverts it. Installed on this laptop. |
 | **Mac kit** (`scripts/mac/`) | `update.sh` + `Install auto-updates.command` (launchd). Built, but **not used** on the owner's Mac (see section 4). |
 | **Auto-update** | **Extension code:** the relay serves the newest build. This laptop's scheduled task copies it into the extension folder hourly, and the extension's `selfcheck` alarm reloads it within about 5 minutes. **App fixes** (`src/platforms.json`): every team device pulls `/v1/platforms` every 15 minutes, with no reload needed. |
@@ -58,20 +58,20 @@ This laptop was on 1.6.6 and was due to auto-update to 1.6.8 within the hour. **
 
 ## 2. Everything deployed
 
-**Cloudflare:** the owner's own account (free plan). Workers subdomain `amalbobby306`. Logged in on the Mac via `npx wrangler login`. On this laptop, run `cd relay && npx wrangler login` before any deploy.
+**Cloudflare:** the owner's `amalbobby9295@gmail.com` account (free plan), which also holds the `nazarapp.online` domain. The relay was moved there from the `amalbobby306` account on 2026-12-05, with its data. Wrangler on the Windows laptop is logged in to it; on any other machine run `cd relay && npx wrangler login` as that email before a deploy, or the deploy fails (or lands in the wrong account).
 
 | Thing | Name / value |
 |---|---|
-| Worker | `nazar-relay` → `https://nazar-relay.amalbobby306.workers.dev` |
-| D1 database | `nazar`, id `ca8b4a16-c2f3-438f-80d6-2024b4a90168`, binding `DB` (in `relay/wrangler.toml`) |
+| Worker | `nazar-relay` → `https://nazarapp.online` (and `www.`). The workers.dev address is switched off in `relay/wrangler.toml`. |
+| D1 database | `nazar`, id `05f7830d-3f75-4674-8ca5-189bf19d8839`, binding `DB` (in `relay/wrangler.toml`) |
 | Static assets | `relay/build` (binding `ASSETS`, `run_worker_first = true`). `build/web` is the public website. `nazar.zip`, `windows-kit.zip`, `latest.json` and `platforms.json` are only reachable through authenticated `/v1/update/*` and `/v1/platforms`. |
 | Worker secret | `SETUP_KEY` (lets someone create teams via `POST /v1/teams`). The value is in the owner's password manager, not in git. |
 | DB schema | `relay/schema.sql` for fresh installs. The live DB **has** had `relay/migrations/001-website.sql` applied (users, sessions, invites, `observations.series`, two new indexes). Don't run it again: the `ALTER TABLE` fails a second time. |
-| Domain | **`nazarapp.online` is bought but not connected.** It is not yet a zone on the Cloudflare account. The `routes` block in `relay/wrangler.toml` is commented out until it is. |
+| Domain | **`nazarapp.online` is connected** (registered at BigRock, nameservers on Cloudflare). `routes` in `relay/wrangler.toml` must stay above the `[[d1_databases]]` and `[assets]` sections, or wrangler reads it as part of them and ignores it. |
 | Teams in D1 | One live team, "Test". The team code (`nzr_…`) is a secret. It was pasted into a chat once, so consider rotating it (no rotate feature exists yet). |
 
-**Live:** relay, sync, updates, app-fix channel and the website at the workers.dev address.
-**Pending:** the custom domain, the first admin signup, web push alerts, and password reset (needs an email provider).
+**Live:** relay, sync, updates, app-fix channel and the website, all at `https://nazarapp.online`.
+**Pending:** the first admin signup, web push alerts, and password reset (needs an email provider).
 
 ### Commands
 
@@ -218,7 +218,7 @@ Inside Chrome, `chrome.storage.local` holds the `sync` object (`mode`, `url`, `c
 
 ## 6. Known bugs, half-finished work, next steps (priority order)
 
-1. **Connect `nazarapp.online`** (section 2). The owner does the Cloudflare **Add a site** and nameserver change. Then uncomment `routes` and deploy.
+1. ~~Connect `nazarapp.online`~~ Done 2026-12-05 (relay moved to the `amalbobby9295` Cloudflare account; see section 2). Still to do there: set the `SETUP_KEY` secret in the new account, repoint the Mac, delete the old worker and database in the `amalbobby306` account.
 2. **The owner becomes the website admin:** open the site → "set up your team with its team code" → paste the code. Then invite people.
 3. **Confirm this laptop is on 1.6.8.** Check `chrome://extensions` and `C:\Nazar-kit\update.log`. Then check that Amazon MRPs are no longer equal to the price: hover a price and look for `class="…basisPrice"` as the MRP rule.
 4. **Price mismatches vs what people see.** Amazon, Flipkart, Myntra, Flipkart Minutes, Amazon Now, BigBasket and DMart price at **this Chrome's** saved address and login. The owner's Mac was set to Gurgaon 122503, while the tracked pincode is 560102. That explained ₹263 vs ₹297 on Amazon.
