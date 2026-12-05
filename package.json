@@ -1,0 +1,12 @@
+{
+  "name": "qcom-price-tracker",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/",
+    "pack": "sh scripts/pack.sh"
+  },
+  "devDependencies": {
+    "fake-indexeddb": "^6.2.8"
+  }
+}

@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Nazar · Settings</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Inter:wght@400;500;600;700&display=swap" />
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    .shell { max-width: 1180px; margin: 0 auto; padding: 32px 28px 64px; }
+    header.page { display: flex; align-items: center; gap: 16px; margin-bottom: 24px; }
+    .volume { font-size: 13px; color: #fff; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.24); border-radius: 999px; padding: 7px 14px; }
+    .volume:empty { display: none; }
+    .volume.warn { color: var(--amber); background: var(--amber-soft); border-color: #f3dcb8; }
+
+    nav.tabs { display: inline-flex; gap: 4px; padding: 4px; background: var(--tint); border-radius: 12px; margin-bottom: 24px; }
+    nav.tabs button { height: 36px; border: none; background: transparent; color: var(--ink-2); font-weight: 550; padding: 0 18px; border-radius: 9px; }
+    nav.tabs button:hover { background: rgba(255,255,255,.7); color: var(--accent-hover); border-color: transparent; }
+    nav.tabs button.active { background: var(--accent); color: #fff; box-shadow: 0 2px 8px rgba(31,61,184,.3); }
+
+    section { display: none; }
+    section.active { display: block; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; }
+
+    /* product form */
+    .paste { display: flex; gap: 10px; align-items: center; background: var(--accent-soft); border: 1px dashed #b6c3f2; border-radius: var(--radius-sm); padding: 6px 6px 6px 14px; }
+    .paste input { border: none; background: transparent; box-shadow: none !important; height: 36px; padding: 0; }
+    .paste span { font-size: 13px; font-weight: 600; color: var(--accent); white-space: nowrap; }
+    .listing-rows { border: 1px solid var(--line); border-radius: var(--radius-sm); overflow: hidden; }
+    .listing-row { display: grid; grid-template-columns: 170px 1fr auto; gap: 12px; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+    .listing-row:last-child { border-bottom: none; }
+    .listing-row.filled { background: #fbfcff; }
+    .listing-row .extras { display: flex; gap: 8px; }
+    .listing-row .extras input { width: 140px; }
+    .listing-row .note { font-size: 12px; color: var(--accent); font-weight: 600; min-width: 18px; }
+
+    /* product list */
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+    .chip { display: inline-flex; align-items: center; gap: 10px; padding: 6px 6px 6px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); font-size: 13px; }
+    .chip .pf a { color: var(--ink); text-decoration: none; }
+    .chip .pf a:hover { text-decoration: underline; }
+    .chip .val { font-weight: 650; }
+    .chip .val.err { color: var(--red); font-weight: 600; }
+    .chip .val.none { color: var(--muted); font-weight: 500; }
+    .chip { padding: 5px 5px 5px 10px; gap: 8px; }
+    .icon-btn { width: 26px; height: 26px; padding: 0; justify-content: center; border-radius: 7px; font-size: 14px; font-weight: 600; color: var(--muted); border-color: transparent; background: transparent; }
+    .icon-btn:hover { color: var(--accent); background: var(--accent-soft); border-color: transparent; }
+    td.actions, th.actions { text-align: right; white-space: nowrap; width: 1%; }
+    td.actions button + button { margin-left: 6px; }
+    .prod-name { font-weight: 600; font-size: 15px; }
+    .prod-sub { font-size: 13px; color: var(--muted); margin-top: 2px; }
+
+    /* test result */
+    .result { display: none; }
+    .result.show { display: block; }
+    .result-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .result-price { font-size: 26px; font-weight: 700; letter-spacing: -0.02em; }
+    .result-err { font-size: 16px; font-weight: 600; color: var(--red); }
+
+    .loc-add { display: grid; grid-template-columns: 1fr 220px auto auto; gap: 10px; align-items: end; }
+    .loc-name { font-weight: 600; }
+    .loc-coords { font-size: 12px; color: var(--muted); text-decoration: none; }
+    .loc-coords:hover { text-decoration: underline; }
+    .how { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .how > div { background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 14px 16px; font-size: 14px; color: var(--ink-2); }
+    .how b { display: block; color: var(--ink); margin-bottom: 4px; }
+
+    .pf-toggle { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius-sm); cursor: pointer; background: var(--surface); }
+    .pf-toggle:hover { border-color: var(--line-strong); }
+    .pf-toggle .sub { font-size: 12px; color: var(--muted); }
+
+    .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    .step { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-2); }
+    .step b { display: block; font-size: 14px; margin-bottom: 2px; }
+    .step-n { width: 26px; height: 26px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-weight: 700; font-size: 13px; display: grid; place-items: center; }
+    .drop { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 26px; border: 2px dashed var(--line-strong); border-radius: var(--radius); background: var(--surface-2); cursor: pointer; text-align: center; transition: border-color .15s, background .15s; }
+    .drop:hover, .drop.over { border-color: var(--accent); background: var(--accent-soft); }
+    .drop-title { font-weight: 600; font-size: 15px; }
+    .drop u { color: var(--accent); text-underline-offset: 3px; }
+    .event { display: flex; gap: 14px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+    .event:last-child { border-bottom: none; }
+    .event time { font-size: 12px; color: var(--muted); width: 72px; flex: none; }
+    .save-bar { position: sticky; bottom: 16px; display: flex; align-items: center; gap: 12px; padding: 12px 16px; background: rgba(255,255,255,.92); backdrop-filter: blur(6px); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header class="page masthead">
+      <div class="brand">
+        <span class="brand-mark"><img src="../icons/mark.svg" alt="" /></span>
+        <div>
+          <h1 class="wordmark" aria-label="Nazar">nazar</h1>
+          <div class="brand-sub">Keep a nazar on every shelf: prices and stock on every app, every 10 minutes.</div>
+        </div>
+      </div>
+      <span class="spacer"></span>
+      <span id="volume" class="volume"></span>
+    </header>
+
+    <nav class="tabs">
+      <button data-tab="products" class="active">Products</button>
+      <button data-tab="history">Price history</button>
+      <button data-tab="locations">Locations</button>
+      <button data-tab="settings">Settings</button>
+      <button data-tab="data">Changes &amp; export</button>
+    </nav>
+
+    <!-- PRODUCTS -->
+    <section id="tab-products" class="active stack">
+      <div id="run-progress"></div>
+      <div id="product-banner"></div>
+      <div id="product-find" hidden></div>
+      <div id="product-list"></div>
+      <div id="test-result" class="card result stack"></div>
+      <div class="card stack" id="product-form"></div>
+      <div class="card stack" id="bulk">
+        <div class="card-head"><h2>Add many products at once</h2><span class="hint">Works with Excel and Google Sheets.</span></div>
+        <div class="steps">
+          <div class="step">
+            <span class="step-n">1</span>
+            <div><b>Download the template</b><p class="hint">One row per product, one column per app.</p></div>
+            <button id="csv-template">Download template</button>
+          </div>
+          <div class="step">
+            <span class="step-n">2</span>
+            <div><b>Fill it in</b><p class="hint">Paste each product's link under the apps you sell on. Leave the rest blank. Save as CSV.</p></div>
+          </div>
+          <div class="step">
+            <span class="step-n">3</span>
+            <div><b>Upload it back</b><p class="hint">Existing products (same SKU or name) are updated, not duplicated.</p></div>
+          </div>
+        </div>
+        <label class="drop" id="csv-drop">
+          <input id="csv-file" type="file" accept=".csv,text/csv" hidden />
+          <span class="drop-title">Drop your CSV here or <u>choose a file</u></span>
+          <span class="hint">.csv · in Excel use File → Save As → CSV UTF-8</span>
+        </label>
+        <div id="csv-msg" class="msg"></div>
+        <div class="row small">
+          <a href="#" id="csv-export">Export my current products to edit in bulk</a>
+          <span class="muted">·</span>
+          <details style="display:inline"><summary style="display:inline">Paste CSV text instead</summary>
+            <div class="stack" style="margin-top:10px">
+              <textarea id="csv-in" rows="5" placeholder="Product name,SKU,Min price,Blinkit link,Zepto link&#10;Peanut Butter 1kg,PB-1K,399,https://blinkit.com/prn/x/prid/12345,…"></textarea>
+              <div class="row"><button id="csv-import">Import pasted text</button></div>
+            </div>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- PRICE HISTORY -->
+    <section id="tab-history" class="stack"><div id="history-root" class="stack"></div></section>
+
+    <!-- LOCATIONS -->
+    <section id="tab-locations" class="stack">
+      <div class="card stack">
+        <div class="card-head"><h2>Add locations</h2><span class="hint">Enter the pincodes you sell in. Add several at once, separated by commas.</span></div>
+        <div class="loc-add">
+          <label class="field">Pincode(s)<input id="loc-pin" placeholder="560102, 110001, 400076" inputmode="numeric" /></label>
+          <label class="field">Name (optional)<input id="loc-name" placeholder="Auto from pincode" /></label>
+          <button id="loc-add" class="primary">Add</button>
+          <button id="loc-here" title="Use this computer's location">Use my location</button>
+        </div>
+        <details>
+          <summary>Use an exact address instead of the pincode centre</summary>
+          <div class="stack">
+            <p class="hint">Pincode centres work for most areas. For an exact spot, right-click it in Google Maps, click the coordinates to copy them, and paste here.</p>
+            <label class="field" style="max-width:360px">Latitude, longitude<input id="loc-coords" placeholder="12.9116, 77.6474" /></label>
+          </div>
+        </details>
+        <div id="loc-msg" class="msg"></div>
+      </div>
+      <div id="location-list"></div>
+      <div class="how">
+        <div><b>Checked at every location</b>Blinkit and JioMart. One browser covers all your pincodes.</div>
+        <div><b>Checked at the browser's address</b>Zepto, Instamart, Flipkart Minutes, Amazon Now, BigBasket and DMart use the delivery address saved on each site. Mark that location as “Browser address”.</div>
+      </div>
+    </section>
+
+    <!-- SETTINGS -->
+    <section id="tab-settings" class="stack">
+      <div id="team-banner"></div>
+      <div class="card stack">
+        <h2>Schedule</h2>
+        <div class="grid">
+          <label class="field">Check every (minutes)<input id="s-interval" type="number" min="1" /></label>
+          <label class="field">Gap between requests (ms)<input id="s-delay" type="number" min="0" /></label>
+          <label class="field">Random extra gap (ms)<input id="s-jitter" type="number" min="0" /></label>
+          <label class="field">Pause a platform after N failures<input id="s-maxfail" type="number" min="1" /></label>
+        </div>
+      </div>
+      <div class="card stack">
+        <h2>Platforms</h2>
+        <div id="s-platforms" class="grid"></div>
+      </div>
+      <div class="card stack">
+        <h2>Alerts</h2>
+        <div class="grid" style="align-items:end">
+          <label class="check" style="height:40px"><input id="s-notify" type="checkbox" /> Desktop notifications</label>
+          <label class="check" style="height:40px"><input id="s-stock" type="checkbox" /> Alert when stock changes</label>
+          <label class="check" style="height:40px"><input id="s-chime" type="checkbox" /> Play a chime</label>
+          <label class="field">Minimum change to alert (%)<input id="s-pct" type="number" min="0" step="0.5" /></label>
+        </div>
+        <div class="tg stack">
+          <h3 style="margin:6px 0 0;font-size:15px">Telegram alerts <span class="hint">free · reaches your own phone, even when Nazar runs on another device</span></h3>
+          <ol class="hint" style="margin:0;padding-left:18px;line-height:1.7">
+            <li>In Telegram, open <b>@BotFather</b>, send <code>/newbot</code>, pick any name, and copy the token it gives you.</li>
+            <li>Paste the token below, then open your new bot in Telegram and send it any message (like "hi").</li>
+            <li>Click <b>Find my chat</b>, then <b>Send a test</b>, then <b>Save settings</b>.</li>
+          </ol>
+          <div class="grid" style="align-items:end">
+            <label class="field">Bot token<input id="s-tg-token" placeholder="123456789:AA…" autocomplete="off" /></label>
+            <label class="field">Chat ID<input id="s-tg-chat" placeholder="Filled in by Find my chat" /></label>
+            <div class="row"><button id="s-tg-find" type="button">Find my chat</button><button id="s-tg-test" type="button">Send a test</button></div>
+          </div>
+          <span id="s-tg-msg" class="hint"></span>
+        </div>
+        <div class="row">
+          <button id="s-test-notify" type="button">Send a test notification</button>
+          <button id="s-hear-alert" type="button" class="ghost">Hear the urgent chime</button>
+          <span id="s-test-msg" class="hint">Changes also show as a count on the Nazar icon in your toolbar.</span>
+        </div>
+      </div>
+      <div class="card stack">
+        <h2>Integrations</h2>
+        <label class="field">Webhook URL<input id="s-webhook" placeholder="https://your-backend.example.com/nazar-ingest" /></label>
+        <p class="hint" style="margin-top:6px">Every run's prices and changes are POSTed here as JSON.</p>
+        <label class="field">Remote platform config URL<input id="s-config" placeholder="https://your-cdn.example.com/nazar/platforms.json" /></label>
+        <p class="hint" style="margin-top:6px">Lets you fix a broken platform for every install without shipping a new version.</p>
+        <label class="field" style="max-width:220px">Keep history for (days)<input id="s-retention" type="number" min="1" /></label>
+      </div>
+      <div class="card stack" id="team">
+        <div class="card-head"><h2>Team sync</h2><span class="hint">One device checks prices all day. Every other device shows them, with history and alerts.</span></div>
+        <div id="t-status"></div>
+        <div id="t-form" class="stack">
+          <div class="t-roles">
+            <label class="t-role"><input type="radio" name="t-mode" value="server" />
+              <span><b>This device checks prices</b><small>The team's server, e.g. a laptop left on at home. Keep your shop logins here.</small></span></label>
+            <label class="t-role"><input type="radio" name="t-mode" value="viewer" checked />
+              <span><b>This device only shows prices</b><small>For your Mac and your team. Never visits the shops; gets everything from the server.</small></span></label>
+          </div>
+          <div class="grid">
+            <label class="field">Relay address<input id="t-url" placeholder="https://nazar-relay.your-name.workers.dev" autocomplete="off" spellcheck="false" /></label>
+            <label class="field">Team code<input id="t-code" type="password" placeholder="nzr_…" autocomplete="new-password" data-lpignore="true" spellcheck="false" /></label>
+          </div>
+          <div class="row"><button id="t-connect" type="button" class="primary">Connect</button><span id="t-msg" class="hint"></span></div>
+          <details class="t-new">
+            <summary>First device? Create your team</summary>
+            <div class="stack" style="margin-top:10px">
+              <p class="hint">Uses the setup key you chose when you put the relay online (see docs/TEAM-SYNC.md). Do this once, then share the team code with your team.</p>
+              <div class="grid">
+                <label class="field">Brand name<input id="t-name" placeholder="Mamaearth" /></label>
+                <label class="field">Setup key<input id="t-setup" type="password" autocomplete="new-password" data-lpignore="true" spellcheck="false" /></label>
+              </div>
+              <div class="row"><button id="t-create" type="button">Create team</button><span id="t-create-msg" class="hint"></span></div>
+            </div>
+          </details>
+        </div>
+      </div>
+      <div class="card stack">
+        <h2>Run it on another device</h2>
+        <p class="hint">Leave a spare phone or laptop running Nazar all day. Set everything up here, download a backup, and restore it on the other device.</p>
+        <div class="row">
+          <button id="s-monitor" type="button" class="primary">Open the always-on page</button>
+          <button id="s-backup" type="button">Download backup</button>
+          <label class="btn-file"><input id="s-restore" type="file" accept=".json,application/json" hidden /><span class="btn">Restore from backup…</span></label>
+        </div>
+        <span id="s-dev-msg" class="hint">The backup has your products, pincodes and settings (including your Telegram bot token), so keep it private.</span>
+      </div>
+      <div class="save-bar"><button id="s-save" class="primary">Save settings</button><span id="s-msg" class="msg"></span></div>
+    </section>
+
+    <!-- DATA -->
+    <section id="tab-data" class="stack">
+      <div class="card stack">
+        <div class="card-head"><h2>Export history</h2><span id="d-count" class="hint"></span></div>
+        <div class="row" style="align-items:flex-end">
+          <label class="field" style="width:180px">From<input id="d-from" type="date" /></label>
+          <label class="field" style="width:180px">To<input id="d-to" type="date" /></label>
+          <button id="d-export" class="primary">Download CSV</button>
+        </div>
+      </div>
+      <div class="card stack">
+        <div class="card-head"><h2>Recent changes</h2><button id="d-clear-events" class="sm" style="margin-left:auto">Clear list</button></div>
+        <div id="events"></div>
+      </div>
+      <div class="card row">
+        <div class="spacer"><h2>Delete history</h2><p class="hint">Removes every stored price. This cannot be undone.</p></div>
+        <button id="d-clear" class="danger">Delete all history</button>
+      </div>
+    </section>
+  </div>
+
+  <script type="module" src="options.js"></script>
+  <div id="load-overlay" class="load-overlay" hidden></div>
+</body>
+</html>

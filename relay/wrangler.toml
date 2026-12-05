@@ -1,0 +1,16 @@
+name = "nazar-relay"
+main = "src/index.js"
+compatibility_date = "2026-05-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "nazar"
+database_id = "ca8b4a16-c2f3-438f-80d6-2024b4a90168"
+
+# Set the key that lets you create teams (once):  npx wrangler secret put SETUP_KEY
+
+# Latest extension build (written by `npm run pack`). Private: only served to a team code, via /v1/update/*.
+[assets]
+directory = "./build"
+binding = "ASSETS"
+run_worker_first = true

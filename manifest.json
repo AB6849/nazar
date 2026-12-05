@@ -1,0 +1,59 @@
+{
+  "manifest_version": 3,
+  "name": "Nazar",
+  "version": "1.6.8",
+  "description": "Keep a nazar on every shelf: your prices, MRP and stock on Blinkit, Zepto, Instamart, Amazon, Flipkart, Myntra and more, every 10 minutes, per pincode.",
+  "background": {
+    "service_worker": "src/background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_popup": "ui/popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png"
+    },
+    "default_title": "Nazar"
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "options_ui": {
+    "page": "ui/options.html",
+    "open_in_tab": true
+  },
+  "permissions": [
+    "alarms",
+    "storage",
+    "unlimitedStorage",
+    "notifications",
+    "declarativeNetRequestWithHostAccess",
+    "cookies",
+    "offscreen"
+  ],
+  "host_permissions": [
+    "https://blinkit.com/*",
+    "https://*.zepto.com/*",
+    "https://www.zeptonow.com/*",
+    "https://www.swiggy.com/*",
+    "https://instamart.in/*",
+    "https://disc.swiggy.com/*",
+    "https://www.flipkart.com/*",
+    "https://*.rome.api.flipkart.com/*",
+    "https://www.amazon.in/*",
+    "https://www.bigbasket.com/*",
+    "https://www.jiomart.com/*",
+    "https://www.dmart.in/*",
+    "https://digital.dmart.in/*",
+    "https://www.myntra.com/*",
+    "https://api.telegram.org/*"
+  ],
+  "optional_host_permissions": [
+    "https://*/*"
+  ],
+  "short_name": "Nazar"
+}

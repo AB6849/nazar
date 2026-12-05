@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Nazar · Always on</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Inter:wght@400;500;600;700&display=swap" />
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    /* Phone left on a charger: calm, readable from a distance, nothing to tap by accident. */
+    body { min-height: 100vh; padding: max(18px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 28px max(16px, env(safe-area-inset-left)); }
+    .wrap { max-width: 720px; margin: 0 auto; display: grid; gap: 16px; }
+    .head { display: flex; align-items: center; gap: 12px; }
+    .head .spacer { flex: 1; }
+    .hero { background: var(--surface); border: 1px solid var(--line); border-radius: 20px; padding: 22px; display: grid; gap: 14px; }
+    .state { display: flex; align-items: center; gap: 12px; font: 700 22px/1.2 var(--display); letter-spacing: -0.02em; }
+    .pulse { width: 14px; height: 14px; border-radius: 50%; background: var(--good); box-shadow: 0 0 0 0 rgba(12, 122, 86, .45); animation: pulse 2.4s ease-out infinite; flex: none; }
+    .pulse.warn { background: var(--amber); animation: none; }
+    .pulse.busy { background: var(--accent); }
+    @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(12, 122, 86, .45); } 70% { box-shadow: 0 0 0 14px rgba(12, 122, 86, 0); } 100% { box-shadow: 0 0 0 0 rgba(12, 122, 86, 0); } }
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .stat { background: var(--surface-2); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; }
+    .stat b { display: block; font: 700 22px/1.1 var(--display); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+    .stat span { font-size: 12px; color: var(--muted); }
+    .bar { height: 6px; border-radius: 6px; background: var(--surface-2); overflow: hidden; }
+    .bar i { display: block; height: 100%; background: var(--accent); width: 0; transition: width .5s ease; }
+    .checks { display: grid; gap: 8px; font-size: 14px; }
+    .checks div { display: flex; gap: 10px; align-items: center; }
+    .checks .ok { color: var(--good); font-weight: 700; }
+    .checks .no { color: var(--amber); font-weight: 700; }
+    .list { background: var(--surface); border: 1px solid var(--line); border-radius: 20px; overflow: hidden; }
+    .list h2 { padding: 16px 18px 6px; }
+    .ev { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; padding: 12px 18px; border-top: 1px solid var(--line); font-size: 14px; }
+    .ev time { color: var(--muted); font-size: 12px; grid-row: span 2; padding-top: 2px; min-width: 48px; }
+    .ev b { font-weight: 600; }
+    .ev small { color: var(--ink-2); }
+    .empty { padding: 18px; color: var(--muted); font-size: 14px; }
+    @media (max-width: 480px) { .stats { grid-template-columns: 1fr 1fr; } .stat:last-child { grid-column: span 2; } }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="head masthead">
+      <span class="brand-mark"><img src="../icons/mark.svg" alt="" /></span>
+      <h1 class="wordmark" aria-label="Nazar">nazar</h1>
+      <span class="spacer"></span>
+      <button id="run" class="primary">Run now</button>
+    </div>
+
+    <section class="hero">
+      <div class="state"><span id="pulse" class="pulse"></span><span id="state">Starting…</span></div>
+      <div id="bar" class="bar" hidden><i></i></div>
+      <div class="stats">
+        <div class="stat"><b id="last">—</b><span>Last check</span></div>
+        <div class="stat"><b id="next">—</b><span>Next check</span></div>
+        <div class="stat"><b id="watch">—</b><span>Prices watched</span></div>
+      </div>
+      <div class="checks" id="checks"></div>
+    </section>
+
+    <section class="list">
+      <h2>Latest changes</h2>
+      <div id="events"></div>
+    </section>
+    <p class="hint">Keep this page open with the phone on its charger. It keeps the screen awake and starts checks itself if the browser pauses them.</p>
+  </div>
+  <script type="module" src="monitor.js"></script>
+</body>
+</html>

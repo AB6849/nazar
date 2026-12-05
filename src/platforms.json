@@ -1,0 +1,913 @@
+{
+  "version": 1,
+  "notes": "Per-platform request + parse specs. Override any platform at runtime by pointing Settings > Remote config URL at a JSON file with the same shape ({\"platforms\": {...}}). Placeholders: {{pid}}, {{latitude}}, {{longitude}}, {{pincode}}, {{storeId}}, plus any key from the listing object or the platform's `vars`.",
+  "platforms": {
+    "blinkit": {
+      "label": "Blinkit",
+      "locationMode": "headers",
+      "productUrl": "https://blinkit.com/prn/x/prid/{{pid}}",
+      "urlPatterns": [
+        "blinkit\\.com/.*?prid/(?<pid>\\d+)"
+      ],
+      "dnr": {
+        "hosts": [
+          "blinkit.com"
+        ],
+        "origin": "https://blinkit.com",
+        "referer": "https://blinkit.com/"
+      },
+      "request": {
+        "url": "https://blinkit.com/v1/layout/product/{{pid}}",
+        "method": "POST",
+        "headers": {
+          "accept": "*/*",
+          "content-type": "application/json",
+          "lat": "{{latitude}}",
+          "lon": "{{longitude}}"
+        }
+      },
+      "parse": {
+        "root": [
+          "response.page_level_components.sticky.footer_snippets[0].data.atc_actions_v2.default[0].add_to_cart.cart_item",
+          "response.page_level_components.sticky.footer_snippets[0].data.rfc_actions_v2.default[0].remove_from_cart.cart_item",
+          "response.page_level_components.widgets[0].data.product_details.product_meta[0].cart_item"
+        ],
+        "match": [
+          {
+            "path": "product_id",
+            "eq": [
+              "{{pid}}"
+            ]
+          },
+          {
+            "path": "price",
+            "ne": [
+              0
+            ]
+          }
+        ],
+        "fields": {
+          "price": "price",
+          "mrp": "mrp",
+          "title": [
+            "product_name",
+            "display_name"
+          ],
+          "unit": "unit",
+          "inventory": "inventory",
+          "image": [
+            "image_url",
+            "product_image",
+            "image",
+            "images.0",
+            "images.0.url"
+          ]
+        },
+        "numbers": [
+          "price",
+          "mrp",
+          "inventory"
+        ],
+        "stock": [
+          {
+            "path": "$.response.page_level_components.sticky.footer_snippets[0].data.is_sold_out",
+            "outOfStock": [
+              true
+            ]
+          },
+          {
+            "path": "$.response.page_level_components.sticky.footer_snippets[0].data.product_state",
+            "outOfStock": [
+              "out_of_stock"
+            ]
+          },
+          {
+            "path": "inventory",
+            "outOfStock": [
+              0
+            ]
+          }
+        ],
+        "stockDefault": "in"
+      }
+    },
+    "zepto": {
+      "label": "Zepto",
+      "locationMode": "cookies",
+      "productUrl": "https://www.zepto.com/pn/x/pvid/{{pid}}",
+      "urlPatterns": [
+        "zepto(?:now)?\\.com/.*?pvid/(?<pid>[0-9a-f-]{36})"
+      ],
+      "dnr": {
+        "hosts": [
+          "www.zepto.com"
+        ],
+        "referer": "https://www.zepto.com/"
+      },
+      "request": {
+        "url": "https://www.zepto.com/pn/prod/pvid/{{pid}}",
+        "method": "GET",
+        "headers": {
+          "accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
+        }
+      },
+      "parse": {
+        "extract": {
+          "regex": "<script[^>]*application/ld\\+json[^>]*>(\\{\"@context\":\"https://schema.org\",\"@type\":\"Product\".*?)</script>",
+          "flags": "s",
+          "group": 1
+        },
+        "fields": {
+          "price": "offers.price",
+          "title": "name",
+          "brand": "brand.name",
+          "image": "image"
+        },
+        "textFields": {
+          "mrp": {
+            "regex": "\\\\?\"mrp\\\\?\":(\\d+)",
+            "group": 1,
+            "divisor": 100
+          },
+          "image": {
+            "regex": "<meta[^>]*property=\"og:image\"[^>]*content=\"([^\"]+)\""
+          }
+        },
+        "numbers": [
+          "price"
+        ],
+        "stock": [
+          {
+            "path": "offers.availability",
+            "inStock": [
+              "https://schema.org/InStock",
+              "http://schema.org/InStock",
+              "InStock"
+            ]
+          }
+        ],
+        "stockDefault": "out"
+      }
+    },
+    "instamart": {
+      "label": "Instamart",
+      "locationMode": "cookies",
+      "productUrl": "https://instamart.in/p/x-{{pid}}",
+      "urlPatterns": [
+        "instamart\\.in/p/(?:[^/?#]*-)?(?<pid>[A-Z0-9]{8,12})(?:[/?#]|$)",
+        "swiggy\\.com/(?:stores/)?instamart/item/(?<pid>[A-Z0-9]{8,12})(?:[/?#]|$)"
+      ],
+      "dnr": {
+        "hosts": [
+          "instamart.in",
+          "www.swiggy.com"
+        ],
+        "referer": "https://instamart.in/"
+      },
+      "retryDelays": [
+        800,
+        2000,
+        4000
+      ],
+      "request": {
+        "url": "https://instamart.in/p/x-{{pid}}",
+        "method": "GET",
+        "headers": {
+          "accept": "text/html,application/xhtml+xml,*/*;q=0.8"
+        }
+      },
+      "parse": {
+        "extract": {
+          "start": "window\\.___INITIAL_STATE___\\s*="
+        },
+        "discontinued": [
+          [
+            {
+              "path": "productV2.inError",
+              "eq": [
+                true
+              ]
+            }
+          ]
+        ],
+        "root": "productV2.itemData",
+        "list": "variations",
+        "listMatchFields": [
+          "spinId"
+        ],
+        "fields": {
+          "price": "price.offerPrice.units",
+          "mrp": "price.mrp.units",
+          "unit": "quantityDescription",
+          "title": "displayName",
+          "storeId": "podId",
+          "serviceability": "$.storeDetailsV2.primaryStore.orderabilityDetails.serviceabilityStatus",
+          "pageLocation": "$.userLocation.address",
+          "image": [
+            "imageIds.0"
+          ]
+        },
+        "numbers": [
+          "price",
+          "mrp"
+        ],
+        "stock": [
+          {
+            "path": "inventory.inStock"
+          },
+          {
+            "path": "cartAllowedQuantity.allowedQuantity",
+            "gt": 0
+          }
+        ],
+        "stockDefault": "out",
+        "format": {
+          "image": "https://instamart-media-assets.swiggy.com/swiggy/image/upload/fl_lossy,f_auto,q_auto,w_200/%s"
+        },
+        "textFields": {
+          "image": {
+            "regex": "<meta[^>]*property=\"og:image\"[^>]*content=\"([^\"]+)\""
+          }
+        }
+      },
+      "resolver": "instamartVariant"
+    },
+    "flipkartMinutes": {
+      "label": "Flipkart Minutes",
+      "locationMode": "session",
+      "productUrl": "https://www.flipkart.com/-/p/-?pid={{pid}}&marketplace=HYPERLOCAL",
+      "urlPatterns": [
+        "flipkart\\.com/.*[?&]pid=(?<pid>[A-Z0-9]+)"
+      ],
+      "dnr": {
+        "hosts": [
+          "1.rome.api.flipkart.com"
+        ],
+        "origin": "https://www.flipkart.com",
+        "referer": "https://www.flipkart.com/"
+      },
+      "request": {
+        "url": "https://1.rome.api.flipkart.com/api/4/page/fetch?cacheFirst=false",
+        "method": "POST",
+        "headers": {
+          "accept": "*/*",
+          "content-type": "application/json",
+          "flipkart_secure": "true",
+          "x-user-agent": "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36 FKUA/msite/0.0.4/msite/Mobile"
+        },
+        "body": {
+          "pageUri": "/a/p/b?pid={{pid}}&marketplace=HYPERLOCAL",
+          "pageContext": {
+            "networkSpeed": 10000
+          },
+          "locationContext": {}
+        }
+      },
+      "parse": {
+        "fields": {
+          "price": [
+            "RESPONSE.pageData.pageContext.fdpEventTracking.events.psi.ppd.finalPrice",
+            "RESPONSE.pageData.seoData.schema[0].offers.price",
+            "RESPONSE.slots[widget.widgetName=ATLAS_PRODUCT_PRICING_SUMMARY].widget.data.dlsData.price_description_0.value.label_2.value.LOCKED.value.text",
+            "RESPONSE.slots[widget.widgetName=ATLAS_PRODUCT_PRICING_SUMMARY].widget.data.dlsData.price_description_0.value.label_2.value.UNLOCKED.value.text",
+            "RESPONSE.slots[widget.widgetName=ATLAS_PRODUCT_PRICING_SUMMARY].widget.data.dlsData.price_description_0.value.label_2.value.text"
+          ],
+          "mrp": [
+            "RESPONSE.pageData.pageContext.fdpEventTracking.events.psi.ppd.mrp",
+            "RESPONSE.slots[widget.widgetName=ATLAS_PRODUCT_PRICING_SUMMARY].widget.data.dlsData.price_description_0.value.label_1.value.text",
+            "RESPONSE.slots[widget.widgetName=ATLAS_PRODUCT_PRICING_SUMMARY].widget.data.dlsData.price_description_0.value.label_1.value.LOCKED.value.text"
+          ],
+          "title": [
+            "RESPONSE.pageData.seoData.schema[0].name",
+            "RESPONSE.pageData.pageContext.titles.title"
+          ],
+          "storeId": "RESPONSE.pageData.trackingContext.meta.storeId",
+          "image": [
+            "RESPONSE.pageData.seoData.schema[0].image",
+            "RESPONSE.pageData.pageContext.imageUrl"
+          ]
+        },
+        "numbers": [
+          "price",
+          "mrp"
+        ],
+        "stock": [
+          {
+            "path": "RESPONSE.pageData.pageContext.fdpEventTracking.events.psi.pls.availabilityStatus",
+            "outOfStock": [
+              "OUT_OF_STOCK",
+              "OUT OF STOCK",
+              "NOT_AVAILABLE",
+              "NOT AVAILABLE"
+            ]
+          },
+          {
+            "path": "RESPONSE.pageData.pageContext.fdpEventTracking.events.psi.nb.nonBuyable",
+            "outOfStock": [
+              true
+            ]
+          },
+          {
+            "path": "RESPONSE.pageData.seoData.schema[0].offers.availability",
+            "outOfStock": [
+              "https://schema.org/OutOfStock",
+              "http://schema.org/OutOfStock",
+              "OutOfStock"
+            ]
+          }
+        ],
+        "stockDefault": "in"
+      },
+      "detectHint": "marketplace=HYPERLOCAL"
+    },
+    "amazonNow": {
+      "label": "Amazon Now",
+      "locationMode": "session",
+      "vars": {
+        "brandId": "qqfsWw9RkO"
+      },
+      "productUrl": "https://www.amazon.in/dp/{{pid}}",
+      "urlPatterns": [
+        "amazon\\.in/(?:[^?#]*?/)?(?:dp|gp/product|gp/aw/d)/(?<pid>[A-Z0-9]{10})",
+        "amazon\\.in/[^#]*?[?&]asin=(?<pid>[A-Z0-9]{10})"
+      ],
+      "dnr": {
+        "hosts": [
+          "www.amazon.in"
+        ],
+        "origin": "https://www.amazon.in",
+        "referer": "https://www.amazon.in/tez/browse/home?qcbrand=qqfsWw9RkO",
+        "path": "/tez/"
+      },
+      "request": {
+        "url": "https://www.amazon.in/tez/browse/minidp?asin={{pid}}&brandId={{brandId}}",
+        "method": "GET",
+        "headers": {
+          "accept": "*/*",
+          "tez-brand-id": "{{brandId}}"
+        }
+      },
+      "parse": {
+        "root": "data.miniDpPageResponse[0]",
+        "match": [
+          {
+            "path": "asin",
+            "eq": [
+              "{{pid}}"
+            ]
+          }
+        ],
+        "fields": {
+          "price": "buyingPrice.amount",
+          "mrp": "listPrice.amount",
+          "title": "title",
+          "storeId": "storeId",
+          "image": [
+            "image.url",
+            "imageUrl",
+            "images.0.url",
+            "images.0",
+            "productImage.url"
+          ]
+        },
+        "numbers": [
+          "price",
+          "mrp"
+        ],
+        "stock": [
+          {
+            "path": "availability.type",
+            "inStock": [
+              "IN_STOCK"
+            ]
+          }
+        ],
+        "stockDefault": "out"
+      },
+      "detectHint": "tez|almBrandId|qcbrand|amazon-now|/now/"
+    },
+    "bigbasket": {
+      "label": "BigBasket / BB Now",
+      "locationMode": "session",
+      "productUrl": "https://www.bigbasket.com/pd/{{pid}}/",
+      "urlPatterns": [
+        "bigbasket\\.com/pd/(?<pid>\\d+)"
+      ],
+      "dnr": {
+        "hosts": [
+          "www.bigbasket.com"
+        ],
+        "origin": "https://www.bigbasket.com",
+        "referer": "https://www.bigbasket.com/"
+      },
+      "request": {
+        "url": "https://www.bigbasket.com/pd-svc/v1/visitor/gql/",
+        "method": "POST",
+        "headers": {
+          "accept": "application/json",
+          "content-type": "application/json"
+        },
+        "body": "{\"query\":\"query ProductQuery($ids:[Int64!]){getProducts(ids:$ids){products{id desc w availability{avail_status} pricing{discount{mrp prim_price{sp}}}}}}\",\"list_type\":\"summary\",\"variables\":{\"ids\":[{{pid}}]}}"
+      },
+      "parse": {
+        "root": "data.getProducts",
+        "list": "products",
+        "listMatchFields": [
+          "id"
+        ],
+        "fields": {
+          "price": "pricing.discount.prim_price.sp",
+          "mrp": "pricing.discount.mrp",
+          "unit": "w",
+          "title": "desc"
+        },
+        "numbers": [
+          "price",
+          "mrp"
+        ],
+        "stock": [
+          {
+            "path": "availability.avail_status",
+            "inStock": [
+              "001"
+            ]
+          }
+        ],
+        "stockDefault": "in"
+      }
+    },
+    "jiomart": {
+      "label": "JioMart",
+      "locationMode": "headers",
+      "productUrl": "https://www.jiomart.com/p/x/x/{{pid}}",
+      "urlPatterns": [
+        "jiomart\\.com/p/.*?/(?<pid>\\d+)(?:[/?#]|$)"
+      ],
+      "dnr": {
+        "hosts": [
+          "www.jiomart.com"
+        ],
+        "origin": "https://www.jiomart.com",
+        "referer": "https://www.jiomart.com/"
+      },
+      "request": {
+        "url": "https://www.jiomart.com/ext/vertex/application/api/v1.0/products?f=item_id%3A{{pid}}%3A%3A%3Ajourney%3Astandard&page_size=1",
+        "method": "GET",
+        "headers": {
+          "accept": "application/json, text/plain, */*",
+          "x-currency-code": "INR",
+          "x-location-detail": "{\"country\":\"INDIA\",\"country_iso_code\":\"IN\",\"city\":\"\",\"pincode\":\"{{pincode}}\",\"state\":\"\"}",
+          "x-geolocation": "{\"latitude\":\"{{latitude}}\",\"longitude\":\"{{longitude}}\"}"
+        }
+      },
+      "parse": {
+        "discontinued": [
+          [
+            {
+              "path": "page.item_total",
+              "eq": [
+                "0"
+              ]
+            }
+          ]
+        ],
+        "root": "items.0",
+        "fields": {
+          "price": "price.effective.min",
+          "mrp": "price.marked.min",
+          "title": "name",
+          "unit": "sizes.0",
+          "image": [
+            "medias.0.url"
+          ]
+        },
+        "numbers": [
+          "price",
+          "mrp"
+        ],
+        "stock": [
+          {
+            "path": "sellable"
+          }
+        ],
+        "stockDefault": "out"
+      }
+    },
+    "dmart": {
+      "label": "DMart Ready",
+      "locationMode": "session",
+      "listingFields": [
+        "selectedProd"
+      ],
+      "productUrl": "https://www.dmart.in/product/{{pid}}?selectedProd={{selectedProd}}",
+      "urlPatterns": [
+        "dmart\\.in/product/(?<pid>[^/?#]+)\\?(?:.*&)?selectedProd=(?<selectedProd>\\d+)"
+      ],
+      "dnr": {
+        "hosts": [
+          "www.dmart.in"
+        ],
+        "referer": "https://www.dmart.in/"
+      },
+      "request": {
+        "url": "https://www.dmart.in/product/{{pid}}?selectedProd={{selectedProd}}",
+        "method": "GET",
+        "headers": {
+          "accept": "text/html,*/*"
+        }
+      },
+      "parse": {
+        "extract": {
+          "regex": "\\{[^{]*?\\\\?\"skuUniqueID\\\\?\":\\\\?\"{{selectedProd}}\\\\?\"[^{]*?\\}",
+          "group": 0,
+          "unescape": true
+        },
+        "fields": {
+          "price": "priceSALE",
+          "mrp": "priceMRP",
+          "title": "name"
+        },
+        "numbers": [
+          "price",
+          "mrp"
+        ],
+        "stock": [
+          {
+            "path": "invType",
+            "outOfStock": [
+              "OOS",
+              "UA"
+            ]
+          }
+        ],
+        "stockDefault": "in",
+        "textFields": {
+          "image": {
+            "regex": "<meta[^>]*property=\"og:image\"[^>]*content=\"([^\"]+)\""
+          }
+        }
+      }
+    },
+    "amazon": {
+      "label": "Amazon",
+      "locationMode": "session",
+      "productUrl": "https://www.amazon.in/dp/{{pid}}?th=1&psc=1",
+      "urlPatterns": [
+        "amazon\\.in/(?:[^?#]*?/)?(?:dp|gp/product|gp/aw/d)/(?<pid>[A-Z0-9]{10})",
+        "amazon\\.in/[^#]*?[?&]asin=(?<pid>[A-Z0-9]{10})"
+      ],
+      "dnr": {
+        "hosts": [
+          "www.amazon.in"
+        ],
+        "referer": "https://www.amazon.in/"
+      },
+      "request": {
+        "url": "https://www.amazon.in/dp/{{pid}}?th=1&psc=1",
+        "method": "GET",
+        "headers": {
+          "accept": "text/html,application/xhtml+xml"
+        }
+      },
+      "parse": {
+        "html": true,
+        "textFields": {
+          "pageLocation": [
+            {
+              "regex": "id=\"glow-ingress-line2\"[^>]*>\\s*([^<&]+?)\\s*[<&]"
+            }
+          ],
+          "price": [
+            {
+              "regex": "id=\"twister-plus-price-data-price\"[^>]*value=\"([\\d.]+)\""
+            },
+            {
+              "regex": "\"priceAmount\":([\\d.]+)"
+            },
+            {
+              "regex": "priceToPay[\\s\\S]{0,400}?a-offscreen\">\\s*(₹?\\s*[\\d,]+(?:\\.\\d+)?)"
+            },
+            {
+              "regex": "apex_desktop[\\s\\S]{0,3000}?class=\"a-price-whole\">([\\d,]+)"
+            }
+          ],
+          "mrp": [
+            {
+              "regex": "class=\"[^\"]*\\bbasisPrice\"[\\s\\S]{0,500}?a-offscreen\">\\s*(₹?\\s*[\\d,]+(?:\\.\\d+)?)"
+            },
+            {
+              "regex": "a-text-price\"[^>]*data-a-strike=\"true\"[^>]*>\\s*<span class=\"a-offscreen\">([^<]+)"
+            },
+            {
+              "regex": "M\\.R\\.P\\.?:?[\\s\\S]{0,300}?₹\\s*([\\d,.]+)"
+            }
+          ],
+          "title": [
+            {
+              "regex": "id=\"productTitle\"[^>]*>\\s*([^<]+?)\\s*<"
+            }
+          ],
+          "image": [
+            {
+              "regex": "id=\"landingImage\"[^>]*data-old-hires=\"(https[^\"]+)\""
+            },
+            {
+              "regex": "\"hiRes\":\"(https[^\"]+)\""
+            },
+            {
+              "regex": "id=\"landingImage\"[^>]*src=\"(https[^\"]+)\""
+            }
+          ],
+          "availability": [
+            {
+              "regex": "id=\"availability\"[\\s\\S]{0,600}?<span[^>]*>\\s*([^<]+?)\\s*<"
+            }
+          ],
+          "buyable": [
+            {
+              "regex": "id=\"(add-to-cart-button|buy-now-button)\""
+            }
+          ],
+          "captcha": [
+            {
+              "regex": "(validateCaptcha|api-services-support@amazon)"
+            }
+          ],
+          "size": [
+            {
+              "regex": "id=\"dropdown_selected_size_name\"[\\s\\S]{0,300}?class=\"a-dropdown-prompt\">\\s*([^<]+?)\\s*<"
+            },
+            {
+              "regex": "\"selected_size_name\"\\s*:\\s*\"([^\"]+)\""
+            },
+            {
+              "regex": "inline-twister-dim-title-size_name[\\s\\S]{0,400}?a-size-base a-color-base[^>]*>\\s*([^<]{1,12}?)\\s*<"
+            }
+          ],
+          "inventory": [
+            {
+              "regex": "id=\"availability\"[\\s\\S]{0,600}?Only (\\d+) left in stock"
+            }
+          ]
+        },
+        "numbers": [
+          "price",
+          "mrp",
+          "inventory"
+        ],
+        "blockedIf": "captcha",
+        "stock": [
+          {
+            "path": "availability",
+            "outOfStockMatch": "unavailable|out of stock|not available|no featured offers"
+          },
+          {
+            "path": "buyable",
+            "inStock": [
+              "add-to-cart-button",
+              "buy-now-button"
+            ]
+          }
+        ],
+        "stockDefault": "out"
+      }
+    },
+    "flipkart": {
+      "label": "Flipkart",
+      "locationMode": "session",
+      "productUrl": "https://www.flipkart.com{{pageUri}}",
+      "urlPatterns": [
+        "flipkart\\.com/[^#]*?[?&]pid=(?<pid>[A-Z0-9]+)",
+        "flipkart\\.com(?<pageUri>/[^?#]*/p/(?<pid>itm[0-9a-zA-Z]+))"
+      ],
+      "dnr": {
+        "hosts": [
+          "1.rome.api.flipkart.com"
+        ],
+        "origin": "https://www.flipkart.com",
+        "referer": "https://www.flipkart.com/"
+      },
+      "request": {
+        "url": "https://1.rome.api.flipkart.com/api/4/page/fetch?cacheFirst=false",
+        "method": "POST",
+        "headers": {
+          "accept": "*/*",
+          "content-type": "application/json",
+          "flipkart_secure": "true",
+          "x-user-agent": "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36 FKUA/msite/0.0.4/msite/Mobile"
+        },
+        "body": {
+          "pageUri": "{{pageUri}}",
+          "pageContext": {
+            "networkSpeed": 10000
+          },
+          "locationContext": {}
+        }
+      },
+      "parse": {
+        "fields": {
+          "price": [
+            "RESPONSE.pageData.pageContext.fdpEventTracking.events.psi.ppd.finalPrice",
+            "RESPONSE.pageData.seoData.schema[0].offers.price",
+            "RESPONSE.slots[widget.widgetName=ATLAS_PRODUCT_PRICING_SUMMARY].widget.data.dlsData.price_description_0.value.label_2.value.LOCKED.value.text",
+            "RESPONSE.slots[widget.widgetName=ATLAS_PRODUCT_PRICING_SUMMARY].widget.data.dlsData.price_description_0.value.label_2.value.UNLOCKED.value.text",
+            "RESPONSE.slots[widget.widgetName=ATLAS_PRODUCT_PRICING_SUMMARY].widget.data.dlsData.price_description_0.value.label_2.value.text"
+          ],
+          "mrp": [
+            "RESPONSE.pageData.pageContext.fdpEventTracking.events.psi.ppd.mrp",
+            "RESPONSE.slots[widget.widgetName=ATLAS_PRODUCT_PRICING_SUMMARY].widget.data.dlsData.price_description_0.value.label_1.value.text",
+            "RESPONSE.slots[widget.widgetName=ATLAS_PRODUCT_PRICING_SUMMARY].widget.data.dlsData.price_description_0.value.label_1.value.LOCKED.value.text"
+          ],
+          "title": [
+            "RESPONSE.pageData.seoData.schema[0].name",
+            "RESPONSE.pageData.pageContext.titles.title"
+          ],
+          "storeId": "RESPONSE.pageData.trackingContext.meta.storeId",
+          "image": [
+            "RESPONSE.pageData.seoData.schema[0].image",
+            "RESPONSE.pageData.pageContext.imageUrl"
+          ]
+        },
+        "numbers": [
+          "price",
+          "mrp"
+        ],
+        "stock": [
+          {
+            "path": "RESPONSE.pageData.pageContext.fdpEventTracking.events.psi.pls.availabilityStatus",
+            "outOfStock": [
+              "OUT_OF_STOCK",
+              "OUT OF STOCK",
+              "NOT_AVAILABLE",
+              "NOT AVAILABLE"
+            ]
+          },
+          {
+            "path": "RESPONSE.pageData.pageContext.fdpEventTracking.events.psi.nb.nonBuyable",
+            "outOfStock": [
+              true
+            ]
+          },
+          {
+            "path": "RESPONSE.pageData.seoData.schema[0].offers.availability",
+            "outOfStock": [
+              "https://schema.org/OutOfStock",
+              "http://schema.org/OutOfStock",
+              "OutOfStock"
+            ]
+          }
+        ],
+        "stockDefault": "in"
+      },
+      "derive": {
+        "pageUri": "/a/p/b?pid={{pid}}"
+      }
+    },
+    "myntra": {
+      "label": "Myntra",
+      "locationMode": "session",
+      "productUrl": "https://www.myntra.com/{{pid}}",
+      "urlPatterns": [
+        "myntra\\.com/(?:[^?#]*/)?(?<pid>\\d{5,})(?:/buy)?(?:[/?#]|$)"
+      ],
+      "dnr": {
+        "hosts": [
+          "www.myntra.com"
+        ],
+        "origin": "https://www.myntra.com",
+        "referer": "https://www.myntra.com/"
+      },
+      "request": {
+        "url": "https://www.myntra.com/gateway/v2/product/{{pid}}",
+        "method": "GET",
+        "headers": {
+          "accept": "application/json",
+          "x-myntraweb": "Yes",
+          "x-requested-with": "browser"
+        }
+      },
+      "parse": {
+        "root": "style",
+        "fields": {
+          "price": [
+            "sizes[label={{size}}].sizeSellerData.0.discountedPrice",
+            "sizes[available=true].sizeSellerData.0.discountedPrice",
+            "sizes.0.sizeSellerData.0.discountedPrice",
+            "price.discounted"
+          ],
+          "mrp": [
+            "sizes[label={{size}}].sizeSellerData.0.mrp",
+            "mrp",
+            "sizes.0.sizeSellerData.0.mrp",
+            "price.mrp"
+          ],
+          "title": "name",
+          "brand": "brand.name",
+          "inventory": [
+            "sizes[label={{size}}].sizeSellerData.0.availableCount",
+            "sizes[available=true].sizeSellerData.0.availableCount"
+          ],
+          "image": [
+            "media.albums.0.images.0.imageURL",
+            "media.albums.0.images.0.secureSrc"
+          ],
+          "size": "sizes[label={{size}}].label"
+        },
+        "numbers": [
+          "price",
+          "mrp",
+          "inventory"
+        ],
+        "stock": [
+          {
+            "path": "sizes[label={{size}}].available",
+            "inStock": [
+              true
+            ]
+          },
+          {
+            "path": "flags.outOfStock",
+            "outOfStock": [
+              true
+            ]
+          },
+          {
+            "path": "sizes[available=true].available",
+            "inStock": [
+              true
+            ]
+          }
+        ],
+        "stockDefault": "out"
+      },
+      "sizeFromProduct": true,
+      "cookieDomain": "myntra.com",
+      "session": {
+        "url": "https://www.myntra.com",
+        "cookie": "at",
+        "warmUrl": "https://www.myntra.com/"
+      }
+    },
+    "shopify": {
+      "label": "Shopify store",
+      "locationMode": "session",
+      "hostVar": "domain",
+      "productUrl": "https://{{domain}}/products/{{pid}}",
+      "urlPatterns": [
+        "^https?://(?<domain>[^/?#]+)/(?:[^?#]*/)?products/(?<pid>[A-Za-z0-9_%-]+)[^#]*?[?&]variant=(?<variant>\\d+)",
+        "^https?://(?<domain>[^/?#]+)/(?:[^?#]*/)?products/(?<pid>[A-Za-z0-9_%-]+)"
+      ],
+      "request": {
+        "url": "https://{{domain}}/products/{{pid}}.js",
+        "method": "GET",
+        "headers": {
+          "accept": "application/json"
+        }
+      },
+      "parse": {
+        "fields": {
+          "price": [
+            "variants[id={{variant}}].price",
+            "price"
+          ],
+          "mrp": [
+            "variants[id={{variant}}].compare_at_price",
+            "compare_at_price"
+          ],
+          "title": "title",
+          "variantTitle": "variants[id={{variant}}].title",
+          "image": [
+            "variants[id={{variant}}].featured_image.src",
+            "featured_image"
+          ]
+        },
+        "format": {
+          "image": "https:%s"
+        },
+        "numbers": [
+          "price",
+          "mrp"
+        ],
+        "scale": {
+          "price": 0.01,
+          "mrp": 0.01
+        },
+        "stock": [
+          {
+            "path": "variants[id={{variant}}].available",
+            "inStock": [
+              true
+            ]
+          },
+          {
+            "path": "available",
+            "inStock": [
+              true
+            ]
+          }
+        ],
+        "stockDefault": "out"
+      }
+    }
+  }
+}

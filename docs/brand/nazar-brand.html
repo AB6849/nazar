@@ -1,0 +1,227 @@
+<title>Nazar Brand Board</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+/* Layout: a single editorial column of plates, each plate one brand decision. */
+:root {
+  --cobalt: #1f3db8;      /* Nazar Cobalt — primary */
+  --cobalt-ink: #142a86;
+  --glass: #8fd3e8;       /* Amulet Glass — secondary */
+  --kohl: #12141a;        /* text, pupil */
+  --chalk: #f6f4ef;       /* page */
+  --card: #ffffff;
+  --line: #e4e1da;
+  --muted: #5f6472;
+  --good: #0c7a56; --warn: #b7791f; --bad: #c2412d;
+  --display: "Bricolage Grotesque", "Inter", system-ui, sans-serif;
+  --body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+  --bg: var(--chalk); --fg: var(--kohl); --surface: var(--card);
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0f1116; --fg: #eceae4; --surface: #171a21; --line: #2a2e38; --muted: #9aa0ad; color-scheme: dark;
+} }
+:root[data-theme="dark"] { --bg: #0f1116; --fg: #eceae4; --surface: #171a21; --line: #2a2e38; --muted: #9aa0ad; color-scheme: dark; }
+
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--fg); font: 400 16px/1.6 var(--body); }
+.wrap { max-width: 1040px; margin: 0 auto; padding-block: 40px 80px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 28px; }
+h1, h2, h3 { font-family: var(--display); letter-spacing: -0.02em; text-wrap: balance; margin: 0; }
+h2 { font-size: 26px; font-weight: 700; }
+p { margin: 0; max-width: 64ch; }
+.eyebrow { font: 600 12px/1 var(--body); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.plate { background: var(--surface); border: 1px solid var(--line); border-radius: 22px; padding: clamp(20px, 4vw, 40px); display: grid; gap: 22px; min-width: 0; }
+.mono { font-family: var(--mono); font-size: 13px; }
+
+/* Hero */
+.hero { background: var(--cobalt); color: #fff; border: 0; position: relative; overflow: hidden; }
+.hero .top { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+.hero h1 { font-size: clamp(64px, 13vw, 150px); font-weight: 800; line-height: .9; letter-spacing: -0.05em; }
+.hero .say { font: 500 15px/1.4 var(--body); color: #cfd7ff; }
+.hero .tag { font: 600 clamp(20px, 3vw, 30px)/1.2 var(--display); max-width: 22ch; }
+.hero .bigeye { position: absolute; right: -60px; bottom: -80px; width: 420px; max-width: 70%; opacity: .14; }
+.hero .row { display: flex; gap: 28px; flex-wrap: wrap; align-items: end; justify-content: space-between; position: relative; }
+
+/* Logo */
+.logos { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
+.tile { border-radius: 16px; border: 1px solid var(--line); min-height: 200px; display: grid; place-items: center; padding: 24px; position: relative; }
+.tile .cap { position: absolute; left: 14px; bottom: 10px; font: 500 12px var(--body); color: var(--muted); }
+.tile.dark { background: var(--kohl); border-color: var(--kohl); }
+.tile.dark .cap { color: #8a90a0; }
+.tile.blue { background: var(--cobalt); border-color: var(--cobalt); }
+.tile.blue .cap { color: #b8c4ff; }
+.lockup { display: flex; align-items: center; gap: 12px; font: 800 44px/1 var(--display); letter-spacing: -0.045em; }
+.sizes { display: flex; align-items: end; gap: 18px; }
+.sizes figure { margin: 0; display: grid; justify-items: center; gap: 6px; font: 500 11px var(--mono); color: var(--muted); }
+.anatomy { display: grid; grid-template-columns: 160px 1fr; gap: 24px; align-items: center; }
+.anatomy ol { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
+
+/* Palette */
+.swatches { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; }
+.sw { border-radius: 14px; border: 1px solid var(--line); overflow: hidden; background: var(--surface); }
+.sw .chip { height: 110px; }
+.sw .meta { padding: 12px 14px; display: grid; gap: 2px; }
+.sw b { font: 600 15px var(--display); }
+.sw small { color: var(--muted); font-size: 13px; }
+.semantic { display: flex; gap: 10px; flex-wrap: wrap; }
+.pill { display: inline-flex; align-items: center; height: 28px; padding: 0 12px; border-radius: 99px; font: 600 13px var(--body); }
+
+/* Type */
+.type { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; }
+.spec { border-top: 1px solid var(--line); padding-top: 14px; display: grid; gap: 8px; }
+.spec .big { font: 800 54px/1 var(--display); letter-spacing: -0.04em; }
+.spec .body { font: 400 17px/1.6 var(--body); }
+
+/* In context */
+.context { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; align-items: start; }
+.popup { border: 1px solid var(--line); border-radius: 16px; overflow: hidden; background: #fff; color: #12141a; box-shadow: 0 18px 40px -18px rgba(18,20,26,.25); }
+.popup .bar { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid #ecebe6; }
+.popup .bar b { font: 800 19px var(--display); letter-spacing: -0.04em; }
+.popup .bar .sp { flex: 1; }
+.popup .btn { background: var(--cobalt); color: #fff; font: 600 13px var(--body); padding: 7px 12px; border-radius: 9px; }
+.popup table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.popup td, .popup th { padding: 10px 14px; text-align: left; border-bottom: 1px solid #f0eee9; }
+.popup th { font-weight: 600; color: #6b7080; font-size: 12px; }
+.popup .p { font: 700 16px var(--display); }
+.popup .tag { font: 600 11px var(--body); padding: 2px 7px; border-radius: 99px; }
+.toolbar { display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: #e9e7e2; border-radius: 12px; color: #444; font-size: 13px; }
+.toolbar .url { flex: 1; background: #fff; border-radius: 99px; padding: 6px 12px; color: #777; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Names */
+.names { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+.nm { border: 1px solid var(--line); border-radius: 14px; padding: 16px; display: grid; gap: 6px; }
+.nm h3 { font-size: 22px; }
+.nm.pick { border-color: var(--cobalt); box-shadow: inset 0 0 0 1px var(--cobalt); }
+.status { font: 600 12px var(--body); }
+.voice { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+.voice div { border-radius: 12px; padding: 14px 16px; background: color-mix(in srgb, var(--cobalt) 7%, var(--surface)); }
+.voice .no { background: color-mix(in srgb, var(--bad) 7%, var(--surface)); }
+@media (max-width: 560px) { .anatomy { grid-template-columns: 1fr; } }
+</style>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <!-- The mark: a nazar eye. Almond white, amulet-glass iris, kohl pupil looking forward (right), one glint. -->
+    <symbol id="eye" viewBox="0 0 64 64">
+      <path d="M7 32 C16 18.5 48 18.5 57 32 C48 45.5 16 45.5 7 32 Z" fill="#f6f4ef"/>
+      <circle cx="33.5" cy="32" r="10" fill="#8fd3e8"/>
+      <circle cx="34.5" cy="32" r="5" fill="#12141a"/>
+      <circle cx="37" cy="29.2" r="1.7" fill="#ffffff"/>
+    </symbol>
+    <symbol id="mark" viewBox="0 0 64 64">
+      <rect width="64" height="64" rx="16" fill="#1f3db8"/>
+      <use href="#eye"/>
+    </symbol>
+  </defs>
+</svg>
+
+<div class="wrap">
+
+  <section class="plate hero">
+    <svg class="bigeye" viewBox="0 0 64 64" aria-hidden="true"><use href="#eye"/></svg>
+    <div class="top">
+      <svg width="64" height="64" aria-label="Nazar mark"><use href="#mark"/></svg>
+      <span class="say">nuh·ZAR · Hindi/Urdu for <em>gaze</em>, the watchful eye</span>
+    </div>
+    <div class="row">
+      <h1>nazar</h1>
+      <p class="tag">Keep a nazar on every shelf.</p>
+    </div>
+  </section>
+
+  <section class="plate">
+    <span class="eyebrow">The name</span>
+    <h2>Why Nazar</h2>
+    <p>Every D2C founder in India already knows the word. <em>Nazar rakhna</em> means to keep an eye on something, and the nazar amulet is the blue eye that watches over a shop. That is the product: it watches your listings on Blinkit, Zepto, Instamart, Amazon, Flipkart and Myntra every ten minutes, pincode by pincode, and tells you the moment something moves. It is short, easy to say in any language, and gives us a ready-made icon.</p>
+    <div class="names">
+      <div class="nm pick"><h3>Nazar</h3><span class="status" style="color:var(--good)">Recommended · no conflict found in this space</span><p>Familiar, warm, ownable icon. Works as a verb: “Nazar flagged a price drop.”</p></div>
+      <div class="nm"><h3>Tenmin</h3><span class="status" style="color:var(--good)">Available option · no conflict found</span><p>Ten-minute delivery, ten-minute checks. Clear, but it ties the brand to one interval.</p></div>
+      <div class="nm"><h3>Pinpulse</h3><span class="status" style="color:var(--good)">Available option · no conflict found</span><p>Pincode-level pulse. Descriptive, harder to say, weaker icon.</p></div>
+      <div class="nm"><h3>ShelfScope / ShelfWatch</h3><span class="status" style="color:var(--bad)">Taken · existing retail software</span><p>Both already used by pricing and shelf-audit products. Dropped.</p></div>
+    </div>
+    <p style="color:var(--muted);font-size:14px">A quick web search only. Before printing anything, run a trademark search (Class 9 and 42 in India) and check the domain and app-store names.</p>
+  </section>
+
+  <section class="plate">
+    <span class="eyebrow">Logo</span>
+    <h2>The mark and the wordmark</h2>
+    <div class="anatomy">
+      <svg width="160" height="160" aria-label="Nazar mark, large"><use href="#mark"/></svg>
+      <ol>
+        <li><b>Cobalt tile</b>: the amulet's outer blue. Rounded 25% so it sits right next to other app icons.</li>
+        <li><b>Chalk almond</b>: the open eye.</li>
+        <li><b>Glass iris</b>: the amulet's light blue ring.</li>
+        <li><b>Kohl pupil</b>, set slightly right so the eye looks forward, with one glint.</li>
+      </ol>
+    </div>
+    <div class="logos">
+      <div class="tile"><div class="lockup"><svg width="52" height="52"><use href="#mark"/></svg>nazar</div><span class="cap">Primary lockup</span></div>
+      <div class="tile dark"><div class="lockup" style="color:#f6f4ef"><svg width="52" height="52"><use href="#mark"/></svg>nazar</div><span class="cap">On kohl</span></div>
+      <div class="tile blue"><div class="lockup" style="color:#fff"><svg width="52" height="52" viewBox="0 0 64 64"><use href="#eye"/></svg>nazar</div><span class="cap">On cobalt: the eye alone</span></div>
+      <div class="tile"><div class="sizes">
+        <figure><svg width="128" height="128"><use href="#mark"/></svg>128</figure>
+        <figure><svg width="48" height="48"><use href="#mark"/></svg>48</figure>
+        <figure><svg width="32" height="32"><use href="#mark"/></svg>32</figure>
+        <figure><svg width="16" height="16"><use href="#mark"/></svg>16</figure>
+      </div><span class="cap">Extension icon sizes</span></div>
+    </div>
+    <p style="color:var(--muted);font-size:14px">The wordmark is always lowercase <b>nazar</b> in Bricolage Grotesque ExtraBold, tracked tight. Keep clear space of half the tile width around the mark. Below 16px, use the tile only.</p>
+  </section>
+
+  <section class="plate">
+    <span class="eyebrow">Colour</span>
+    <h2>Palette</h2>
+    <div class="swatches">
+      <div class="sw"><div class="chip" style="background:#1f3db8"></div><div class="meta"><b>Nazar Cobalt</b><span class="mono">#1F3DB8</span><small>Primary. Buttons, links, the tile.</small></div></div>
+      <div class="sw"><div class="chip" style="background:#8fd3e8"></div><div class="meta"><b>Amulet Glass</b><span class="mono">#8FD3E8</span><small>Secondary. Iris, highlights, charts.</small></div></div>
+      <div class="sw"><div class="chip" style="background:#12141a"></div><div class="meta"><b>Kohl</b><span class="mono">#12141A</span><small>Text and the pupil.</small></div></div>
+      <div class="sw"><div class="chip" style="background:#f6f4ef"></div><div class="meta"><b>Chalk</b><span class="mono">#F6F4EF</span><small>Page background, the almond.</small></div></div>
+      <div class="sw"><div class="chip" style="background:#142a86"></div><div class="meta"><b>Deep Cobalt</b><span class="mono">#142A86</span><small>Hover and pressed states.</small></div></div>
+    </div>
+    <div>
+      <p style="margin-bottom:10px"><b>Signal colours</b> carry meaning only and never decorate:</p>
+      <div class="semantic">
+        <span class="pill" style="background:#e3f2eb;color:#0c7a56">−45% · in stock</span>
+        <span class="pill" style="background:#fbf0dc;color:#9a6312">₹99 below benchmark</span>
+        <span class="pill" style="background:#fbe6e2;color:#c2412d">Out of stock</span>
+        <span class="pill" style="background:#e8ecfb;color:#1f3db8">▼ ₹80 price drop</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="plate">
+    <span class="eyebrow">Type</span>
+    <h2>Typography</h2>
+    <div class="type">
+      <div class="spec"><span class="eyebrow">Display · Bricolage Grotesque</span><span class="big">₹1,097 ▼ 9%</span><p style="color:var(--muted);font-size:14px">Headlines, prices and the wordmark. Its slightly wonky letterforms keep numbers friendly instead of clinical.</p></div>
+      <div class="spec"><span class="eyebrow">Text · Inter</span><span class="body">Rainforest Mini Wallet went out of stock on Zepto in Agara, Bengaluru · 560102. Blinkit and Instamart still have it at ₹699.</span><p style="color:var(--muted);font-size:14px">Interface text, alerts, tables. Tabular figures for any column of prices.</p></div>
+    </div>
+  </section>
+
+  <section class="plate">
+    <span class="eyebrow">In use</span>
+    <h2>On the extension</h2>
+    <div class="context">
+      <div style="display:grid;gap:12px">
+        <div class="toolbar"><span>‹ ›</span><span class="url">blinkit.com/prn/rainforest-mini-wallet/prid/534264</span><svg width="22" height="22"><use href="#mark"/></svg></div>
+        <div class="popup">
+          <div class="bar"><svg width="30" height="30"><use href="#mark"/></svg><b>nazar</b><span class="sp"></span><span class="btn">Run now</span></div>
+          <table>
+            <tr><th>Product</th><th>Blinkit</th><th>Zepto</th><th>Instamart</th></tr>
+            <tr><td>Rainforest Mini Wallet<br><span class="tag" style="background:#fbf0dc;color:#9a6312">Bench ₹712</span></td><td><span class="p">₹700</span><br><span class="tag" style="background:#fbf0dc;color:#9a6312">₹12 below</span></td><td><span class="p">₹699</span><br><span class="tag" style="background:#e3f2eb;color:#0c7a56">−46%</span></td><td><span class="p">₹699</span><br><span class="tag" style="background:#fbe6e2;color:#c2412d">OOS</span></td></tr>
+            <tr><td>Alpaca Mug · A</td><td><span class="p">₹599</span></td><td><span class="p">₹599</span><br><span class="tag" style="background:#e8ecfb;color:#1f3db8">▼ ₹10</span></td><td><span class="p">₹595</span></td></tr>
+          </table>
+        </div>
+      </div>
+      <div style="display:grid;gap:14px">
+        <div class="voice">
+          <div><b>Say</b><p>“Zepto dropped Alpaca Mug to ₹549 in 560102, ₹50 under your benchmark.”</p></div>
+          <div class="no"><b>Don't say</b><p>“Price anomaly detected for SKU p_mx5smm on platform zepto.”</p></div>
+        </div>
+        <p>The voice is a sharp ops colleague: specific about the product, the app, the pincode and the rupees, and calm about everything else. The loading character keeps its shape and wears a cobalt sweater.</p>
+      </div>
+    </div>
+  </section>
+
+</div>

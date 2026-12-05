@@ -1,0 +1,13 @@
+# Dependencies and generated output
+node_modules/
+dist/
+relay/build/
+relay/.wrangler/
+
+# Local-only: secrets, machine paths, logs
+relay/.dev.vars
+.local-installs
+update-config.json
+update.conf
+*.log
+.DS_Store
