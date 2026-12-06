@@ -11,11 +11,15 @@
 N="$HOME/.nazar"
 CONF="$N/config"          # RELAY=…  CODE=…   (readable only by Termux)
 LOG="$N/nazar.log"
-ROOTFS="$PREFIX/var/lib/proot-distro/installed-rootfs/debian"
-EXT="$ROOTFS/opt/nazar/extension"
+# Nazar's files live here in Termux and show up inside Debian as /opt/nazar (proot-distro --bind),
+# so nothing depends on where proot-distro keeps Debian.
+OPT="$N/opt"
+EXT="$OPT/extension"
 PIDFILE="$N/keeper.pid"
 mkdir -p "$N"
 
+# The team code goes to curl on stdin, never on its command line (which any process listing shows).
+relay_get() { printf 'Authorization: Bearer %s\n' "$CODE" | curl -H @- "$@"; }
 say() { echo "$(date '+%Y-%m-%d %H:%M')  $*" >> "$LOG"; }
 ver() { sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' "$1" 2>/dev/null | head -1; }
 running() { [ -f "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null; }
@@ -24,7 +28,7 @@ chromium_up() { pgrep chromium >/dev/null 2>&1; }
 update() {
   # shellcheck disable=SC1090
   . "$CONF" || return 1
-  latest=$(curl -fsS --max-time 30 -H "Authorization: Bearer $CODE" "$RELAY/v1/update/latest") || { say "update: relay not reachable or team code refused"; return 1; }
+  latest=$(relay_get -fsS --max-time 30 "$RELAY/v1/update/latest") || { say "update: relay not reachable or team code refused"; return 1; }
   new=$(printf '%s' "$latest" | sed -n 's/.*"version":"\([^"]*\)".*/\1/p')
   cur=$(ver "$EXT/manifest.json")
   [ -n "$new" ] || return 1
@@ -33,7 +37,7 @@ update() {
     [ "$(printf '%s\n%s\n' "$cur" "$new" | sort -V | tail -1)" = "$new" ] || return 0
   fi
   TMP=$(mktemp -d)
-  if curl -fsS --max-time 120 -H "Authorization: Bearer $CODE" "$RELAY/v1/update/zip" -o "$TMP/nazar.zip" \
+  if relay_get -fsS --max-time 120 "$RELAY/v1/update/zip" -o "$TMP/nazar.zip" \
     && unzip -q "$TMP/nazar.zip" -d "$TMP/x" && [ -f "$TMP/x/manifest.json" ]; then
     # Everything else first, manifest last: Nazar reloads itself when it sees the new version.
     mkdir -p "$EXT"
@@ -51,23 +55,27 @@ keeper() {
   termux-wake-lock 2>/dev/null
   last_update=0
   cpid=
-  # Stopping the keeper stops Chromium too (cleanly, so it saves its tabs).
-  trap 'pkill -TERM chromium 2>/dev/null; [ -n "$cpid" ] && kill "$cpid" 2>/dev/null; exit 0' TERM INT
+  # Stopping the keeper stops Chromium too (cleanly, so it saves its tabs). Sleeps run in the
+  # background with `wait`, so a stop takes effect at once instead of after the current sleep
+  # (a late stop used to kill the Chromium a fresh `nazar start` had just opened).
+  trap 'pkill -TERM chromium 2>/dev/null; exit 0' TERM INT
+  nap() { sleep "$1" & wait $!; }
   while true; do
     if ! pgrep -f 'termux-x11 :0' >/dev/null 2>&1 && ! pgrep -f 'com.termux.x11' >/dev/null 2>&1; then
       termux-x11 :0 -ac >/dev/null 2>&1 &
-      sleep 4
+      nap 4
     fi
     now=$(date +%s)
     if [ $((now - last_update)) -ge 3600 ]; then update; last_update=$now; fi
     if [ -z "$cpid" ] || ! kill -0 "$cpid" 2>/dev/null; then
-      [ -n "$cpid" ] && say "Chromium stopped; starting it again"
-      [ -n "$cpid" ] || say "starting Chromium"
-      proot-distro login debian --shared-tmp -- /opt/nazar/run.sh >> "$N/chromium.log" 2>&1 &
+      if [ -n "$cpid" ]; then say "Chromium stopped; starting it again"; else say "starting Chromium"; fi
+      # Chromium logs a lot of harmless noise; keep only the latest start's.
+      [ -f "$N/chromium.log" ] && [ "$(wc -c < "$N/chromium.log")" -gt 5000000 ] && : > "$N/chromium.log"
+      proot-distro login debian --shared-tmp --bind "$OPT:/opt/nazar" -- /opt/nazar/run.sh >> "$N/chromium.log" 2>&1 &
       cpid=$!
-      sleep 30
+      nap 30
     fi
-    sleep 60
+    nap 60
   done
 }
 
@@ -82,10 +90,14 @@ case "${1:-status}" in
     ;;
   keeper) keeper ;;
   stop)
-    if running; then kill "$(cat "$PIDFILE")" 2>/dev/null; fi
+    if running; then
+      kp=$(cat "$PIDFILE")
+      kill "$kp" 2>/dev/null
+      for _ in 1 2 3 4 5 6 7 8 9 10; do kill -0 "$kp" 2>/dev/null || break; sleep 1; done
+    fi
     rm -f "$PIDFILE"
-    sleep 2
     pkill -TERM chromium 2>/dev/null
+    for _ in 1 2 3 4 5 6 7 8 9 10; do pgrep chromium >/dev/null 2>&1 || break; sleep 1; done
     termux-wake-unlock 2>/dev/null
     say "stopped"
     echo "Nazar stopped."
@@ -97,7 +109,6 @@ case "${1:-status}" in
     if running; then echo "Keeper:    running"; else echo "Keeper:    stopped  (nazar start)"; fi
     if chromium_up; then echo "Chromium:  running"; else echo "Chromium:  not running"; fi
     echo "Nazar:     $(ver "$EXT/manifest.json")"
-    echo "Battery:   $(cat /sys/class/power_supply/battery/capacity 2>/dev/null || echo '?')%"
     echo; tail -n 8 "$LOG" 2>/dev/null
     ;;
   *) sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//' ;;
