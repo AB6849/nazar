@@ -282,6 +282,9 @@ tr.reveal { animation: row-in .5s cubic-bezier(.2,.9,.3,1.1) both; }
 .hx-axis { font: 500 11.5px var(--font, Inter, sans-serif); fill: var(--muted); font-variant-numeric: tabular-nums; }
 .hx-line { fill: none; stroke-width: 2.25; stroke-linejoin: round; stroke-linecap: round; }
 .hx-line.oos { stroke-dasharray: 3 5; stroke-width: 2; opacity: .55; }
+.hx-end { stroke: var(--surface, #fff); stroke-width: 2; }
+.hx-ends { transition: opacity .3s ease; }
+.hx-ends.later { opacity: 0; }
 .hx-bench line { stroke: var(--amber); stroke-width: 1.5; stroke-dasharray: 6 5; }
 .hx-bench text { font: 600 11.5px var(--font, Inter, sans-serif); fill: var(--amber); paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; }
 .hx-cross { stroke: var(--ink-2); stroke-width: 1; stroke-dasharray: 3 3; pointer-events: none; }

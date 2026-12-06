@@ -1,7 +1,7 @@
 // "Price history" tab: a trend chart per product, and what every product sold at on a chosen day.
 import { $, h, rupees, platformTag, PLATFORM_COLORS } from './shared.js';
 import { getSeries as localSeries } from '../src/store.js';
-import { toSegments, daySummary, segmentAt, startOfDay, formatDuration, DAY_MS, GAP_MS } from '../src/history.js';
+import { toSegments, daySummary, startOfDay, formatDuration, DAY_MS, GAP_MS } from '../src/history.js';
 
 // Brand yellows are too faint as thin lines on white.
 const LINE_COLORS = { ...PLATFORM_COLORS, blinkit: '#d9a406', flipkartMinutes: '#8a6d00' };
@@ -59,7 +59,7 @@ function buildShell(root) {
         h('div', { class: 'seg', id: 'hx-range' }, RANGES.map((d) => h('button', { dataset: { days: d }, onclick: () => { view.rangeDays = d; syncControls(); renderChart(); } }, `${d} days`)))),
       h('div', { id: 'hx-legend', class: 'hx-legend' }),
       h('div', { id: 'hx-chart', class: 'hx-chart' }),
-      h('p', { class: 'hint hx-foot' }, 'Dashed line: out of stock at that price. Gaps: Nazar wasn\'t running. Click any day to see every product\'s prices on it.')),
+      h('p', { class: 'hint hx-foot', id: 'hx-foot' })),
     h('div', { class: 'card stack', id: 'hx-day-card' },
       h('div', { class: 'card-head hx-head' },
         h('h2', {}, 'Prices on a day'),
@@ -103,14 +103,14 @@ async function renderChart() {
   })));
   chartData = { since, until, series, map: p?.map ? Number(p.map) : null };
   drawLegend();
-  drawChart();
+  drawChart({ animate: true });
 }
 
 function drawLegend() {
   $('#hx-legend').replaceChildren(...chartData.series.map(({ key, segs }) => {
     const last = segs[segs.length - 1];
     const off = view.hidden.has(key);
-    return h('button', { class: `hx-key ${off ? 'off' : ''}`, title: off ? 'Show' : 'Hide', onclick: () => { off ? view.hidden.delete(key) : view.hidden.add(key); drawLegend(); drawChart(); } },
+    return h('button', { class: `hx-key ${off ? 'off' : ''}`, title: off ? 'Show' : 'Hide', onclick: () => { off ? view.hidden.delete(key) : view.hidden.add(key); drawLegend(); drawChart({ animate: true }); } },
       h('i', { style: `background:${LINE_COLORS[key] || '#9aa0a6'}` }),
       ctx.platforms[key].label,
       last ? h('b', { class: last.inStock ? '' : 'oos' }, last.inStock ? rupees(last.price) : 'OOS') : h('b', { class: 'none' }, 'no data'));
@@ -122,20 +122,75 @@ function niceStep(raw) {
   return [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => s >= raw) || 10 * mag;
 }
 
-function drawChart() {
+const HOUR_MS = 3600 * 1000;
+// A reading holds until the next one; readings reach the website only when a price changes (plus
+// an hourly check-in), so a price is carried forward this long before the line shows a gap.
+const CARRY_MS = 3 * HOUR_MS;
+
+// The reading in force at time t (the latest one that started by then), or null in a gap.
+function valueAt(segs, t) {
+  let best = null;
+  for (const s of segs) { if (s.from <= t) best = s; else break; }
+  if (!best || best.price == null) return null;
+  return t < best.to || t - best.to <= CARRY_MS ? best : null;
+}
+
+// Smooth line through points that never overshoots them (Steffen's monotone cubic), one curve
+// piece per pair so each piece can be solid or dashed (out of stock).
+function curvePieces(pts) {
+  const n = pts.length;
+  const m = [];
+  for (let i = 0; i < n - 1; i++) m.push((pts[i + 1].y - pts[i].y) / (pts[i + 1].x - pts[i].x || 1));
+  const tan = pts.map((_, i) => {
+    if (i === 0) return m[0] ?? 0;
+    if (i === n - 1) return m[n - 2];
+    const d0 = pts[i].x - pts[i - 1].x;
+    const d1 = pts[i + 1].x - pts[i].x;
+    const p = (m[i - 1] * d1 + m[i] * d0) / (d0 + d1);
+    return (Math.sign(m[i - 1]) + Math.sign(m[i])) * Math.min(Math.abs(m[i - 1]), Math.abs(m[i]), 0.5 * Math.abs(p));
+  });
+  const out = [];
+  for (let i = 0; i < n - 1; i++) {
+    const a = pts[i];
+    const b = pts[i + 1];
+    const d = (b.x - a.x) / 3;
+    out.push({ d: `M${a.x},${a.y}C${a.x + d},${a.y + tan[i] * d} ${b.x - d},${b.y - tan[i + 1] * d} ${b.x},${b.y}`, oos: !a.inStock || !b.inStock });
+  }
+  return out;
+}
+
+const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+function drawChart({ animate = false } = {}) {
   const box = $('#hx-chart');
   const { since, until, series, map } = chartData;
   const visible = series.filter((s) => !view.hidden.has(s.key));
-  const prices = visible.flatMap((s) => s.segs.filter((g) => g.to > since && g.price != null).map((g) => g.price));
+  const inRange = (s) => s.segs.filter((g) => g.to > since && g.price != null);
+  const prices = visible.flatMap((s) => inRange(s).map((g) => g.price));
+  const foot = $('#hx-foot');
   if (!prices.length) {
     box.replaceChildren(h('div', { class: 'empty' }, h('b', {}, 'No prices saved for this range yet'), series.length ? 'Nazar saves a reading every check. Come back after a few runs.' : 'This product isn\'t on any app yet.'));
     return;
   }
   if (map) prices.push(map);
 
+  // The axis starts at the first saved price, so a few days of history fill the chart instead of
+  // sitting in a corner of a 30-day axis.
+  const firstSeen = Math.min(...series.flatMap((s) => inRange(s).map((g) => g.from)));
+  const end = until;
+  const start = Math.min(Math.max(since, firstSeen), end - 2 * HOUR_MS);
+  const span = end - start;
+  foot.textContent = `${start > since + DAY_MS ? `Prices saved since ${dayLabel(start)}. ` : ''}Dashed line: out of stock. Gaps: Nazar wasn't running. Click the chart to see every product's prices on that day.`;
+
+  // Evenly spaced points (up to ~72), each the price in force at that moment; the last one is now.
+  const stepMs = [HOUR_MS, 2 * HOUR_MS, 3 * HOUR_MS, 6 * HOUR_MS, 12 * HOUR_MS, DAY_MS].find((s) => span / s <= 72) || DAY_MS;
+  const times = [];
+  for (let t = end; t > start; t -= stepMs) times.unshift(t);
+  times.unshift(start);
+
   const W = Math.max(box.clientWidth, 320);
   const H = 300;
-  const pad = { l: 62, r: 18, t: 14, b: 30 };
+  const pad = { l: 62, r: 22, t: 14, b: 30 };
   const pw = W - pad.l - pad.r;
   const ph = H - pad.t - pad.b;
   let lo = Math.min(...prices);
@@ -145,7 +200,7 @@ function drawChart() {
   lo = Math.floor((lo - (hi - lo) * 0.08) / step) * step;
   hi = Math.ceil((hi + (hi - lo) * 0.08) / step) * step;
   lo = Math.max(lo, 0);
-  const x = (t) => pad.l + ((t - since) / (until - since)) * pw;
+  const x = (t) => pad.l + ((t - start) / span) * pw;
   const y = (v) => pad.t + (1 - (v - lo) / (hi - lo)) * ph;
 
   const grid = [];
@@ -153,56 +208,90 @@ function drawChart() {
     grid.push(svg('line', { x1: pad.l, x2: W - pad.r, y1: y(v), y2: y(v), class: 'hx-grid' }));
     grid.push(svg('text', { x: pad.l - 10, y: y(v) + 4, class: 'hx-axis', 'text-anchor': 'end' }, rupees(Math.round(v * 100) / 100)));
   }
-  const days = view.rangeDays;
-  const every = Math.max(1, Math.ceil(days / Math.floor(pw / 74)));
-  for (let i = 0; i < days; i += every) {
-    const t = startOfDay(since + i * DAY_MS + DAY_MS / 2);
-    grid.push(svg('line', { x1: x(t), x2: x(t), y1: pad.t, y2: H - pad.b, class: 'hx-grid v' }));
-    grid.push(svg('text', { x: x(t) + 4, y: H - 10, class: 'hx-axis' }, dayLabel(t)));
+  // Day ticks for two days or more, hour ticks for less; thinned to fit.
+  const ticks = [];
+  if (span >= 2 * DAY_MS) {
+    for (let d = startOfDay(start) + DAY_MS; d <= end; d = startOfDay(d + DAY_MS * 1.5)) ticks.push([d, dayLabel(d)]);
+  } else {
+    const every = span <= 12 * HOUR_MS ? 2 * HOUR_MS : 6 * HOUR_MS;
+    for (let t = startOfDay(start); t <= end; t += every) if (t >= start) ticks.push([t, timeLabel(t)]);
   }
+  const thin = Math.max(1, Math.ceil(ticks.length / Math.max(2, Math.floor(pw / 80))));
+  ticks.filter((_, i) => i % thin === 0).forEach(([t, label]) => {
+    grid.push(svg('line', { x1: x(t), x2: x(t), y1: pad.t, y2: H - pad.b, class: 'hx-grid v' }));
+    grid.push(svg('text', { x: Math.min(Math.max(x(t), pad.l + 18), W - pad.r - 18), y: H - 10, class: 'hx-axis', 'text-anchor': 'middle' }, label));
+  });
 
-  const lines = visible.map(({ key, segs }) => {
-    let solid = '';
-    let dashed = '';
-    let prev = null;
-    for (const g of segs) {
-      if (g.price == null || g.to <= since) { prev = null; continue; }
-      const from = Math.max(g.from, since);
-      const join = prev && prev.to === g.from && prev.price != null ? `M${x(from)},${y(prev.price)}V${y(g.price)}` : `M${x(from)},${y(g.price)}`;
-      const seg = `${join}H${x(g.to)}`;
-      if (g.inStock) solid += seg; else dashed += seg;
-      prev = g;
-    }
-    const color = LINE_COLORS[key] || '#9aa0a6';
+  // Each app's points along the shared times.
+  const tracks = visible.map(({ key, segs }) => ({ key, color: LINE_COLORS[key] || '#9aa0a6', at: times.map((t) => valueAt(segs, t)) }));
+  const lines = tracks.map(({ color, at }) => {
+    const pieces = [];
+    let run = [];
+    const flush = () => {
+      if (run.length > 1) pieces.push(...curvePieces(run));
+      else if (run.length === 1) pieces.push({ dot: run[0] });
+      run = [];
+    };
+    at.forEach((g, i) => (g ? run.push({ x: x(times[i]), y: y(g.price), inStock: g.inStock }) : flush()));
+    flush();
+    const solid = pieces.filter((p) => p.d && !p.oos).map((p) => p.d).join('');
+    const dashed = pieces.filter((p) => p.d && p.oos).map((p) => p.d).join('');
     return svg('g', {},
       solid && svg('path', { d: solid, stroke: color, class: 'hx-line' }),
-      dashed && svg('path', { d: dashed, stroke: color, class: 'hx-line oos' }));
+      dashed && svg('path', { d: dashed, stroke: color, class: 'hx-line oos' }),
+      pieces.filter((p) => p.dot).map((p) => svg('circle', { cx: p.dot.x, cy: p.dot.y, r: 3, fill: color })));
+  });
+  // A dot where each line ends (the latest price), so "now" is easy to find.
+  const ends = tracks.map(({ color, at }) => {
+    const i = at.length - 1;
+    return at[i] && svg('circle', { cx: x(times[i]), cy: y(at[i].price), r: 4, fill: color, class: 'hx-end' });
   });
 
   const bench = map != null && svg('g', { class: 'hx-bench' },
     svg('line', { x1: pad.l, x2: W - pad.r, y1: y(map), y2: y(map) }),
     svg('text', { x: W - pad.r - 4, y: y(map) - 6, 'text-anchor': 'end' }, `Benchmark ${rupees(map)}`));
 
+  // Lines draw in from left to right (a clip that widens), then the end dots appear.
+  const clipId = `hx-clip-${Math.random().toString(36).slice(2, 8)}`;
+  const clipRect = svg('rect', { x: 0, y: 0, width: animate && !reducedMotion() ? 0 : W, height: H });
+  const plot = svg('g', { 'clip-path': `url(#${clipId})` }, lines);
+  const endDots = svg('g', { class: `hx-ends${animate && !reducedMotion() ? ' later' : ''}` }, ends);
+  if (animate && !reducedMotion()) {
+    const t0 = performance.now();
+    const ms = 1100;
+    const frame = (now) => {
+      const k = Math.min(1, (now - t0) / ms);
+      clipRect.setAttribute('width', W * (1 - (1 - k) ** 3));
+      if (k < 1) requestAnimationFrame(frame);
+      else endDots.classList.remove('later');
+    };
+    requestAnimationFrame(frame);
+  }
+
   const cross = svg('line', { y1: pad.t, y2: H - pad.b, class: 'hx-cross', visibility: 'hidden' });
   const dots = svg('g', {});
-  const hit = svg('rect', { x: pad.l, y: pad.t, width: pw, height: ph, fill: 'transparent', class: 'hx-hit' });
+  const hit = svg('rect', { x: pad.l - 10, y: pad.t, width: pw + 20, height: ph, fill: 'transparent', class: 'hx-hit' });
   const tip = h('div', { class: 'hx-tip', hidden: true });
 
-  const tAt = (ev) => {
+  // The hover snaps to the nearest point, so the dots sit on the lines and the tooltip shows their prices.
+  const nearest = (ev) => {
     const r = hit.getBoundingClientRect();
-    return since + ((ev.clientX - r.left) / r.width) * (until - since);
+    const t = start + ((ev.clientX - r.left - (10 * r.width) / (pw + 20)) / ((pw * r.width) / (pw + 20))) * span;
+    let best = 0;
+    for (let i = 1; i < times.length; i++) if (Math.abs(times[i] - t) < Math.abs(times[best] - t)) best = i;
+    return best;
   };
   hit.addEventListener('mousemove', (ev) => {
-    const t = tAt(ev);
+    const i = nearest(ev);
+    const t = times[i];
     cross.setAttribute('x1', x(t)); cross.setAttribute('x2', x(t)); cross.setAttribute('visibility', 'visible');
-    const rows = visible.map(({ key, segs }) => ({ key, g: segmentAt(segs, t) }));
-    dots.replaceChildren(...rows.filter((r) => r.g?.price != null).map((r) => svg('circle', { cx: x(t), cy: y(r.g.price), r: 4, fill: LINE_COLORS[r.key], class: 'hx-dot' })));
+    dots.replaceChildren(...tracks.filter((r) => r.at[i]).map((r) => svg('circle', { cx: x(t), cy: y(r.at[i].price), r: 5, fill: r.color, class: 'hx-dot' })));
     tip.replaceChildren(
-      h('div', { class: 'hx-tip-head' }, dayLabel(t, { weekday: 'short', day: 'numeric', month: 'short' }), ' · ', timeLabel(t)),
-      ...rows.map(({ key, g }) => h('div', { class: 'hx-tip-row' },
-        h('i', { style: `background:${LINE_COLORS[key]}` }),
+      h('div', { class: 'hx-tip-head' }, i === times.length - 1 ? 'Now' : `${dayLabel(t, { weekday: 'short', day: 'numeric', month: 'short' })} · ${timeLabel(t)}`),
+      ...tracks.map(({ key, color, at }) => h('div', { class: 'hx-tip-row' },
+        h('i', { style: `background:${color}` }),
         h('span', {}, ctx.platforms[key].label),
-        g ? h('b', { class: g.inStock ? '' : 'oos' }, g.inStock ? rupees(g.price) : `Out of stock${g.price ? ` · ${rupees(g.price)}` : ''}`) : h('b', { class: 'none' }, 'no reading'))),
+        at[i] ? h('b', { class: at[i].inStock ? '' : 'oos' }, at[i].inStock ? rupees(at[i].price) : `Out of stock · ${rupees(at[i].price)}`) : h('b', { class: 'none' }, 'no reading'))),
       h('div', { class: 'hx-tip-foot' }, 'Click to see this day'));
     tip.hidden = false;
     const left = x(t) + 14;
@@ -211,12 +300,13 @@ function drawChart() {
   });
   hit.addEventListener('mouseleave', () => { cross.setAttribute('visibility', 'hidden'); dots.replaceChildren(); tip.hidden = true; });
   hit.addEventListener('click', (ev) => {
-    view.day = startOfDay(Math.min(tAt(ev), Date.now()));
+    view.day = startOfDay(Math.min(times[nearest(ev)], Date.now()));
     renderDay();
     $('#hx-day-card').scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
 
-  box.replaceChildren(svg('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}` }, grid, bench, lines, cross, dots, hit), tip);
+  box.replaceChildren(svg('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}` },
+    svg('defs', {}, svg('clipPath', { id: clipId }, clipRect)), grid, bench, plot, endDots, cross, dots, hit), tip);
 }
 
 // ---------- one day, every product ----------
