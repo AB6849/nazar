@@ -94,6 +94,8 @@
     "zepto": {
       "label": "Zepto",
       "locationMode": "cookies",
+      "minSpacingMs": 4000,
+      "coolDownMs": 300000,
       "productUrl": "https://www.zepto.com/pn/x/pvid/{{pid}}",
       "urlPatterns": [
         "zepto(?:now)?\\.com/.*?pvid/(?<pid>[0-9a-f-]{36})"

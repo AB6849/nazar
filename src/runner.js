@@ -258,17 +258,19 @@ export async function runCycle(trigger = 'alarm') {
         const platform = platforms[key];
         const max = settings.maxConsecutiveFailures;
         const extraMs = pacing[key] || 0;
-        // Space requests to one shop: the usual short gap, or on a scheduled check, the shop's share of
-        // the spreading window (counted from the start of the last request).
+        // Space requests to one shop: the usual short gap; on a scheduled check, the shop's share of the
+        // spreading window; and never closer than the shop's `minSpacingMs` (Zepto blocks an address
+        // that asks about 100 times in 5 minutes). Counted from the start of the last request.
         let spreadMs = 0;
         let lastStart = 0;
         const gap = (k = 1) => {
           const base = (settings.requestDelayMs + Math.random() * settings.jitterMs) * k + extraMs;
-          const slot = k === 1 && spreadMs ? spreadMs * (0.8 + Math.random() * 0.4) - (Date.now() - lastStart) : 0;
-          return sleep(Math.max(base, slot));
+          const every = Math.max(k === 1 ? spreadMs * (0.8 + Math.random() * 0.4) : 0, platform.minSpacingMs || 0);
+          return sleep(Math.max(base, every ? every - (Date.now() - lastStart) : 0));
         };
         let requests = 0;
-        const pace = async () => { if (requests++ > 0) await gap(); lastStart = Date.now(); };
+        const pace = async () => { if (requests++ > 0) await gap(); };
+        let cooled = false;
         // Cookie-located apps (Zepto, Instamart): check one pincode at a time, switching the app's location between them.
         const cookieMode = platform.locationMode === 'cookies';
         if (cookieMode) list.sort((a, b) => String(a.location.id).localeCompare(String(b.location.id)));
@@ -291,6 +293,7 @@ export async function runCycle(trigger = 'alarm') {
           }
         };
         const check = async (job) => {
+          lastStart = Date.now();
           await goTo(job.location);
           const obs = locationError
             ? { ...skippedObs(job, locationError), error: locationError, skippedBecause: undefined }
@@ -338,7 +341,7 @@ export async function runCycle(trigger = 'alarm') {
               await pace();
               const r = await readBrand({
                 platform, brand: g.brand, location: g.location, pids, hint: batchHints[hk], pace,
-                fetchPage: (vars) => fetchListing(batchPlatform, vars, { rawText: true, onNote: (n) => setNote(key, n) }),
+                fetchPage: (vars) => { lastStart = Date.now(); return fetchListing(batchPlatform, vars, { rawText: true, onNote: (n) => setNote(key, n) }); },
               });
               info.pages += r.pages;
               if (r.error) info.error = r.error;
@@ -388,6 +391,17 @@ export async function runCycle(trigger = 'alarm') {
               for (const j of streak) { await gap(); await record(j, await check(list[j])); }
               streak = streak.filter((j) => !results[j].ok);
               if (streak.length < max) continue;
+            }
+            // A shop that limits requests per address lets it back in after a pause: wait it out once
+            // and carry on, instead of skipping the rest (and space it out more next time).
+            if (platform.coolDownMs && !cooled && isTransient(obs.error)) {
+              cooled = true;
+              setNote(key, `${platform.label} is limiting requests: pausing ${Math.round(platform.coolDownMs / 60000)} min…`);
+              await sleep(settings.coolDownMs ?? platform.coolDownMs); // (a setting only so tests needn't wait)
+              setNote(key, null);
+              for (const j of streak) { await gap(); await record(j, await check(list[j])); }
+              streak = streak.filter((j) => !results[j].ok);
+              if (streak.length < max) { rateLimited = true; continue; }
             }
             // Mark the rest as skipped so they show a reason instead of waiting forever.
             for (let j = i + 1; j < list.length; j++) if (!done.has(j)) await record(j, { ...skippedObs(list[j], results[i].error), runId });

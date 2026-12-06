@@ -188,6 +188,7 @@ Inside Chrome, `chrome.storage.local` holds the `sync` object (`mode`, `url`, `c
   - The result is in `runState.brandPages`: wanted, found, pages, audited, used, mismatch.
   - Measured on 2026-12-06: 11 of 12 Flipkart prices matched the product page exactly, 1 was off by ₹1.
   - Kill switch: drop the app's `batch` block from the relay's `platforms.json` (devices pull it within 15 minutes, no release).
+- **Zepto's request limit (1.6.17):** the first Growth-size check (22:48 on 2026-12-06) had Zepto block the phone after about 100 requests in 317 seconds, and it stayed blocked on the retry a minute later. A bot-check pass renewed at 258 s didn't help, so it's a rate limit (AWS WAF rate rules count per address over 5 minutes), not an expired pass. Zepto now has `minSpacingMs: 4000` (no more than 75 requests per 5 minutes) and `coolDownMs: 300000`: when the circuit breaker would give up, it pauses 5 minutes once, re-checks, carries on, and raises Zepto's pacing for the next check. Both are in `platforms.json`, so they can be tuned from the relay without a release.
 - **Spread checks:** a scheduled check spaces each app's requests over half the interval (15 of 30 minutes, `SPREAD_SHARE` in `src/runner.js`), timed from the start of the last request, instead of firing them back to back. Shops see a steady trickle, not a burst. "Run now" isn't spread.
 
 **Dropped or deferred**
