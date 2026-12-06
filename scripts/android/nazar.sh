@@ -44,15 +44,11 @@ update() {
     mv "$TMP/x/manifest.json" "$TMP/manifest.json"
     cp -r "$TMP/x/." "$EXT/" && cp "$TMP/manifest.json" "$EXT/manifest.json"
     if [ "$(ver "$EXT/manifest.json")" = "$new" ]; then
+      # Nazar sees the new manifest within 5 minutes and reloads itself (between checks), which is
+      # what loads the new code. Don't restart Chromium for it: a restart reads the new manifest
+      # but keeps running the old cached background code, and Nazar can't tell. (The reload needs
+      # developer mode on; dev_mode keeps it on.)
       say "updated ${cur:-nothing} -> $new"
-      # Load the new version by restarting Chromium rather than trusting Nazar's own reload:
-      # Chromium switches a self-reloaded extension off unless developer mode is on.
-      # (Only with the keeper running, which starts it again with developer mode on.)
-      if [ -n "$cur" ] && running && chromium_up; then
-        say "restarting Chromium for $new"
-        pkill -TERM chromium 2>/dev/null
-        for _ in 1 2 3 4 5 6 7 8 9 10; do chromium_up || break; sleep 1; done
-      fi
     else
       say "update: could not write to $EXT"
     fi

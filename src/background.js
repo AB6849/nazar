@@ -12,6 +12,18 @@ import { SYNC_ALARM, getSync, syncNow, connect, disconnect, createTeam, ensureSy
 
 const ALARM = 'tick';
 
+// The version this code is (a test keeps it equal to manifest.json). After a browser restart,
+// Chromium can run the extension's old cached background code under a new manifest; then this
+// differs from the manifest's version, and a reload loads the new code. At most once a minute.
+export const CODE_VERSION = '1.6.13';
+(async () => {
+  if (chrome.runtime.getManifest().version === CODE_VERSION) return;
+  const { staleReloadAt } = await chrome.storage.local.get('staleReloadAt');
+  if (staleReloadAt && Date.now() - staleReloadAt < 60 * 1000) return;
+  await chrome.storage.local.set({ staleReloadAt: Date.now() });
+  chrome.runtime.reload();
+})().catch(() => {});
+
 // The next check is always "last run + interval" (or very soon if that's overdue),
 // so reloading the extension or saving settings never pushes the countdown back.
 async function schedule({ fromNow = false } = {}) {
