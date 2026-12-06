@@ -35,6 +35,9 @@ cp web/* relay/build/web/
 cp -R src relay/build/web/ext/src
 cp ui/shared.js ui/history-view.js ui/geo.js ui/style.css relay/build/web/ext/ui/
 cp icons/mark.svg icons/wordmark.svg relay/build/web/ext/icons/
+# The Android phone kit: one setup line in Termux fetches these (no secrets in them).
+cp scripts/android/setup.sh relay/build/web/android.sh
+cp scripts/android/nazar.sh relay/build/web/android-nazar.sh
 echo "relay/build/nazar.zip ($VERSION) and the website ready: cd relay && npx wrangler deploy  to publish them"
 
 # Mac kit for customer Macs: the extension + a one-time "auto-updates" installer.

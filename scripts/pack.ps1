@@ -95,6 +95,9 @@ Get-ChildItem (Join-Path $root 'web') -File | Copy-Item -Destination $web
 Copy-Item (Join-Path $root 'src') (Join-Path $web 'ext/src') -Recurse
 Copy-Into 'ui/shared.js', 'ui/history-view.js', 'ui/geo.js', 'ui/style.css' (Join-Path $web 'ext/ui')
 Copy-Into 'icons/mark.svg', 'icons/wordmark.svg' (Join-Path $web 'ext/icons')
+# The Android phone kit: one setup line in Termux fetches these (no secrets in them).
+Copy-Item (Join-Path $root 'scripts/android/setup.sh') (Join-Path $web 'android.sh')
+Copy-Item (Join-Path $root 'scripts/android/nazar.sh') (Join-Path $web 'android-nazar.sh')
 Write-Host "relay/build/nazar.zip ($version) and the website ready: cd relay; npx wrangler deploy  to publish them"
 
 # Mac kit for customer Macs: the extension + a one-time "auto-updates" installer.
