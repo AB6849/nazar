@@ -54,7 +54,7 @@ The always‑on page shows the last and next check, a green dot while all is wel
 
 - You get a Telegram message the next time something changes.
 - **Settings → Alerts → Send a test** sends a Telegram message right away.
-- On the always‑on page, **Last check** should never be more than about 10 minutes ago.
+- On the always‑on page, **Last check** should never be more than about 30 minutes ago.
 
 ## If something goes wrong
 

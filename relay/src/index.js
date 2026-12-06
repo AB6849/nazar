@@ -20,7 +20,10 @@
 
 const PAGE = 2000; // history rows per pull
 const KEEP_DAYS = 120;
-const MAX_BODY = 8 * 1024 * 1024;
+const MAX_BODY = 32 * 1024 * 1024;
+// The latest price of every product/app/pincode is kept as JSON split over rows of at most this many
+// bytes (D1 caps a row at 2 MB, which one big team's prices outgrow).
+const LATEST_PART_BYTES = 900_000;
 
 import { COOKIE, sha256 as sha, randomToken, hashPassword, cleanEmail, validEmail, passwordProblem, sessionCookie, startSession, sessionUser, login, readCookie } from './auth.js';
 
@@ -71,6 +74,38 @@ async function teamFor(req, env) {
   return env.DB.prepare('SELECT * FROM teams WHERE id = ?').bind(await sha256(code)).first();
 }
 
+const utf8Bytes = (s) => new TextEncoder().encode(s).length;
+
+/** Split { key: entry } into JSON objects of at most LATEST_PART_BYTES each. */
+export function latestParts(latest) {
+  const parts = [];
+  let cur = [];
+  let size = 2;
+  for (const [k, v] of Object.entries(latest || {})) {
+    const item = `${JSON.stringify(k)}:${JSON.stringify(v)}`;
+    const n = utf8Bytes(item) + 1;
+    if (cur.length && size + n > LATEST_PART_BYTES) { parts.push(`{${cur.join(',')}}`); cur = []; size = 2; }
+    cur.push(item);
+    size += n;
+  }
+  parts.push(`{${cur.join(',')}}`);
+  return parts.filter((p, i) => i === 0 || p !== '{}');
+}
+
+/** The team's latest prices: from latest_parts, or the old single column if it hasn't been split yet. */
+async function readLatest(env, team) {
+  try {
+    const { results } = await env.DB.prepare('SELECT data FROM latest_parts WHERE team_id = ? ORDER BY part').bind(team.id).all();
+    if (results.length) return Object.assign({}, ...results.map((r) => JSON.parse(r.data)));
+  } catch (e) {
+    if (!noPartsTable(e)) throw e;
+  }
+  return team.latest ? JSON.parse(team.latest) : null;
+}
+
+// A relay whose database hasn't had migrations/002-latest-parts.sql yet keeps using the single column.
+const noPartsTable = (e) => /no such table: latest_parts/i.test(String(e?.message || e));
+
 const teamById = (env, id) => env.DB.prepare('SELECT * FROM teams WHERE id = ?').bind(id).first();
 const userView = (u) => ({ id: u.id, email: u.email, name: u.name, role: u.role });
 const withCookie = (res, cookie) => { res.headers.append('Set-Cookie', cookie); return res; };
@@ -107,9 +142,8 @@ const routes = {
     // The same alert sent twice (older Nazar versions did) is stored once.
     const insEv = env.DB.prepare('INSERT INTO events (team_id, ts, data) SELECT ?1, ?2, ?3 WHERE NOT EXISTS (SELECT 1 FROM events WHERE team_id = ?1 AND ts = ?2 AND data = ?3)');
     for (const e of events) if (e && Number.isFinite(e.ts)) stmts.push(insEv.bind(team.id, e.ts, JSON.stringify(e)));
-    stmts.push(env.DB.prepare(
-      'UPDATE teams SET latest = COALESCE(?, latest), run_state = COALESCE(?, run_state), server_seen_at = ? WHERE id = ?'
-    ).bind(body.latest ? JSON.stringify(body.latest) : null, body.runState ? JSON.stringify(body.runState) : null, now, team.id));
+    stmts.push(env.DB.prepare('UPDATE teams SET run_state = COALESCE(?, run_state), server_seen_at = ? WHERE id = ?')
+      .bind(body.runState ? JSON.stringify(body.runState) : null, now, team.id));
     // Trim old history now and then.
     if (Math.random() < 0.05) {
       const cutoff = now - KEEP_DAYS * 86400000;
@@ -117,6 +151,20 @@ const routes = {
       stmts.push(env.DB.prepare('DELETE FROM events WHERE team_id = ? AND ts < ?').bind(team.id, cutoff));
     }
     for (let i = 0; i < stmts.length; i += 400) await env.DB.batch(stmts.slice(i, i + 400));
+    // Latest prices replace the old ones in one batch (all or nothing), so a reader never sees half.
+    if (body.latest && typeof body.latest === 'object') {
+      const ins = env.DB.prepare('INSERT INTO latest_parts (team_id, part, data) VALUES (?, ?, ?)');
+      try {
+        await env.DB.batch([
+          env.DB.prepare('DELETE FROM latest_parts WHERE team_id = ?').bind(team.id),
+          ...latestParts(body.latest).map((d, i) => ins.bind(team.id, i, d)),
+          env.DB.prepare('UPDATE teams SET latest = NULL WHERE id = ?').bind(team.id),
+        ]);
+      } catch (e) {
+        if (!noPartsTable(e)) throw e;
+        await env.DB.prepare('UPDATE teams SET latest = ? WHERE id = ?').bind(JSON.stringify(body.latest), team.id).run();
+      }
+    }
     return json({ ok: true, observations: obs.length, events: events.length });
   },
 
@@ -144,7 +192,7 @@ const routes = {
       more: o.length === PAGE,
       events: e.map((r) => JSON.parse(r.data)),
       eventsCursor: e.length ? e[e.length - 1].seq : evSince,
-      latest: isServer ? undefined : team.latest ? JSON.parse(team.latest) : null,
+      latest: isServer ? undefined : await readLatest(env, team),
       runState: team.run_state ? JSON.parse(team.run_state) : null,
       config: team.config_version !== haveConfig && team.config ? JSON.parse(team.config) : undefined,
       configVersion: team.config_version,
@@ -276,7 +324,7 @@ const routes = {
     return json({
       ok: true,
       team: team.name,
-      latest: team.latest ? JSON.parse(team.latest) : {},
+      latest: (await readLatest(env, team)) || {},
       runState: team.run_state ? JSON.parse(team.run_state) : null,
       config: team.config ? JSON.parse(team.config) : { products: [], locations: [] },
       configVersion: team.config_version,

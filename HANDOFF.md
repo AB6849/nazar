@@ -20,7 +20,7 @@ For a fresh Claude session continuing Nazar on the Windows laptop (`C:\Nazar`, c
 
 ## 1. What Nazar is, who uses it, current state
 
-**Nazar** tracks price, MRP and stock of a brand's products every 10 minutes, per pincode, on:
+**Nazar** tracks price, MRP and stock of a brand's products every 30 minutes, per pincode, on:
 - **Quick-commerce apps:** Blinkit, Zepto, Instamart, Flipkart Minutes, Amazon Now, BigBasket, JioMart, DMart.
 - **Marketplaces:** Amazon, Flipkart, Myntra.
 - **Shopify stores.**

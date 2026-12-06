@@ -1,8 +1,8 @@
 # Nazar
 
-Keep a nazar on every shelf. A Chrome extension for D2C brands that checks price, MRP and stock on quick-commerce apps and marketplaces every 10 minutes, per pincode.
+Keep a nazar on every shelf. A Chrome extension for D2C brands that checks price, MRP and stock on quick-commerce apps and marketplaces every 30 minutes, per pincode.
 
-A Chrome extension (Manifest V3) that checks your products' **price, MRP and stock** on quick-commerce apps every 10 minutes, per location. It alerts on price changes, stock-outs and MAP violations, and can push every run to your own backend.
+A Chrome extension (Manifest V3) that checks your products' **price, MRP and stock** on quick-commerce apps every 30 minutes, per location. It alerts on price changes, stock-outs and MAP violations, and can push every run to your own backend.
 
 Supported: Blinkit, Zepto, Swiggy Instamart, Flipkart Minutes, Amazon Now, BigBasket / BB Now, JioMart, DMart Ready.
 
@@ -84,7 +84,7 @@ Path syntax: `a.b[0].c`, `a.0.c`, `slots[widget.widgetName=X&widget.id=Y].widget
 
 ## Limits
 
-- **The browser has to be running.** For true 24/7 checks every 10 minutes, run Chrome on an always-on machine (a mini PC or VM) with this extension, one profile per city if you need many session-mode locations.
+- **The browser has to be running.** For true 24/7 checks every 30 minutes, run Chrome on an always-on machine (a mini PC or VM) with this extension, one profile per city if you need many session-mode locations.
 - **Volume.** The settings header shows requests per run. Keep each platform to a few hundred requests per 10 minutes, and raise the delay if you see `http_429` or `blocked_or_logged_out`.
 - **Terms of service.** Automated access to these platforms may break their terms. Track your own catalogue and competitors' prices at a modest rate. Don't resell the raw data.
 

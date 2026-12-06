@@ -167,7 +167,7 @@ function loginPage() {
     me = null;
     go('#/');
   });
-  authBox('Sign in', 'Prices and stock on every app, every 10 minutes.', form,
+  authBox('Sign in', 'Prices and stock on every app, every 30 minutes.', form,
     h('span', {}, 'First time? Ask your team admin for an invite link, or ', h('a', { href: '#/signup' }, 'set up your team with its team code'), '.'));
 }
 
@@ -184,7 +184,7 @@ function signupPage(invite) {
     me = null;
     go('#/');
   });
-  authBox(invite ? 'Join your team on Nazar' : 'Set up your team', 'Prices and stock on every app, every 10 minutes.', form,
+  authBox(invite ? 'Join your team on Nazar' : 'Set up your team', 'Prices and stock on every app, every 30 minutes.', form,
     h('span', {}, 'Already have an account? ', h('a', { href: '#/login' }, 'Sign in')));
 }
 
