@@ -180,6 +180,16 @@ Inside Chrome, `chrome.storage.local` holds the `sync` object (`mode`, `url`, `c
 - **Price-source tracing.** Every parsed price records `source.price`/`source.mrp` as `{rule, value, around}`, plus `pageLocation` on Amazon. Hovering a price shows it. This is how mismatches get diagnosed (see section 6).
 - **Shopify stores the server lacks permission for** are fetched through the relay (`/v1/fetch`, restricted to `/products/<handle>.js`).
 
+**Scan speed (1.6.16)**
+- **Brand pages** (`src/batch.js`, a `batch` block per app in `platforms.json`):
+  - Flipkart (40 a page) and Myntra (50 a page, its `gateway/v4/search` API) are read from the brand's search results, paging until every tracked product has been seen. The brand is `product.brand`, else the first word of the name.
+  - Products on no page are remembered (`batchHints`) and checked on their own page. A full re-read happens every 6 hours.
+  - Every check also reads 2 brand-page products from their own product page. If any disagrees (more than ₹1, or stock), that app's brand-page readings are dropped for that check, and every product gets its own page.
+  - The result is in `runState.brandPages`: wanted, found, pages, audited, used, mismatch.
+  - Measured on 2026-12-06: 11 of 12 Flipkart prices matched the product page exactly, 1 was off by ₹1.
+  - Kill switch: drop the app's `batch` block from the relay's `platforms.json` (devices pull it within 15 minutes, no release).
+- **Spread checks:** a scheduled check spaces each app's requests over half the interval (15 of 30 minutes, `SPREAD_SHARE` in `src/runner.js`), timed from the start of the last request, instead of firing them back to back. Shops see a steady trickle, not a burst. "Run now" isn't spread.
+
 **Dropped or deferred**
 - **Telegram alerts:** the code exists (`src/telegram.js`), but the owner said "idc about that". Don't extend it.
 - **Not built yet:** licence/trial system, VPS script, Chrome Web Store listing.

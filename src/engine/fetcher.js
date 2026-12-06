@@ -10,7 +10,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
  * Runs in the service worker with the user's cookies for that platform
  * (credentials: 'include'), the same way the platform's own web app calls it.
  */
-export async function fetchListing(platform, vars, { debug = false, onNote, fetchImpl = fetch } = {}) {
+export async function fetchListing(platform, vars, { debug = false, onNote, fetchImpl = fetch, rawText = false } = {}) {
   const missing = [...placeholders(platform.request)].filter((k) => vars[k] == null || vars[k] === '');
   if (missing.length) return { ok: false, error: `missing_${missing.join('_')}` };
 
@@ -78,6 +78,7 @@ export async function fetchListing(platform, vars, { debug = false, onNote, fetc
     }
 
     const text = await res.text();
+    if (rawText) return { ok: true, text, status: res.status, ms: Date.now() - started }; // a brand page: batch.js reads it
     const parsed = parseResponse(text, platform.parse, vars);
     const result = { ...parsed, status: res.status, ms: Date.now() - started };
     if (debug) result.raw = text.slice(0, 4000);

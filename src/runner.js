@@ -14,6 +14,7 @@ import { resolveInstamartVariant } from './resolvers.js';
 import { getSync, serverPush, relayFetcher } from './sync.js';
 import { perLocation, useLocation } from './locations.js';
 import { isTransient, unblock, nextPace, loadPacing, savePacing } from './heal.js';
+import { batchGroups, readBrand, agrees } from './batch.js';
 
 // Platform `resolver` hooks: turn an ID that didn't work into one that does.
 const RESOLVERS = { instamartVariant: (listing) => resolveInstamartVariant(listing.pid) };
@@ -25,6 +26,41 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const LOCK_STALE_MS = 2 * 60 * 1000;
 const HEARTBEAT_MS = 15 * 1000;
 const DAY = 24 * 60 * 60 * 1000;
+// Scheduled checks spread each shop's requests over this share of the interval instead of firing
+// them back to back: shops see a steady trickle, not a burst every half hour.
+export const SPREAD_SHARE = 0.5;
+
+/** Brand-page reading -> the same observation a product page gives. */
+export function listObservation(job, it) {
+  const { product, platformKey, listing, location } = job;
+  const rule = { rule: 'brand page (many products on one page)' };
+  return {
+    ts: Date.now(),
+    key: seriesKey(product.id, platformKey, location.id),
+    productId: product.id,
+    productName: product.name,
+    sku: product.sku || '',
+    platform: platformKey,
+    pid: listing.pid,
+    locationId: location.id,
+    locationName: location.name,
+    ok: true,
+    price: it.price ?? null,
+    mrp: it.mrp ?? it.price ?? null,
+    inStock: !!it.inStock,
+    discontinued: false,
+    title: it.title ?? null,
+    unit: null,
+    image: it.image ?? null,
+    serviceability: null,
+    pageLocation: null,
+    source: { price: rule, mrp: rule },
+    via: 'brand_page',
+    error: null,
+    status: 200,
+    ms: null,
+  };
+}
 
 // Used for session platforms when no location has been added yet.
 export const BROWSER_LOCATION = { id: 'browser', name: "Browser's saved address" };
@@ -207,6 +243,11 @@ export async function runCycle(trigger = 'alarm') {
     // Self-healing (see heal.js): extra spacing for shops that rate-limited us recently.
     const pacing = await loadPacing();
     const nextPacing = { ...pacing };
+    // Brand pages (batch.js): what each shop's last full read of a brand didn't find, and how this check went.
+    const { batchHints = {} } = await chrome.storage.local.get('batchHints');
+    const nextHints = { ...batchHints };
+    const batchInfo = {};
+    const spread = trigger === 'alarm';
 
     // Platforms run in parallel; requests within a platform run one at a time, spaced out, with a
     // circuit breaker so a blocked platform isn't hammered. Before the breaker trips, the shop's own
@@ -217,7 +258,17 @@ export async function runCycle(trigger = 'alarm') {
         const platform = platforms[key];
         const max = settings.maxConsecutiveFailures;
         const extraMs = pacing[key] || 0;
-        const gap = (k = 1) => sleep((settings.requestDelayMs + Math.random() * settings.jitterMs) * k + extraMs);
+        // Space requests to one shop: the usual short gap, or on a scheduled check, the shop's share of
+        // the spreading window (counted from the start of the last request).
+        let spreadMs = 0;
+        let lastStart = 0;
+        const gap = (k = 1) => {
+          const base = (settings.requestDelayMs + Math.random() * settings.jitterMs) * k + extraMs;
+          const slot = k === 1 && spreadMs ? spreadMs * (0.8 + Math.random() * 0.4) - (Date.now() - lastStart) : 0;
+          return sleep(Math.max(base, slot));
+        };
+        let requests = 0;
+        const pace = async () => { if (requests++ > 0) await gap(); lastStart = Date.now(); };
         // Cookie-located apps (Zepto, Instamart): check one pincode at a time, switching the app's location between them.
         const cookieMode = platform.locationMode === 'cookies';
         if (cookieMode) list.sort((a, b) => String(a.location.id).localeCompare(String(b.location.id)));
@@ -272,9 +323,59 @@ export async function runCycle(trigger = 'alarm') {
         };
 
         try {
+          // Brand pages first: one search page answers dozens of products. A couple of them are also
+          // read from their own product page; if the two disagree, this check doesn't use brand pages.
+          const done = new Set(); // products already answered this check
+          if (platform.batch && settings.brandPages !== false) {
+            setNote(key, 'Reading brand pages…');
+            const info = { wanted: 0, found: 0, pages: 0, audited: 0, used: false, error: null, mismatch: null };
+            const fromList = new Map();
+            const batchPlatform = { ...platform, request: platform.batch.request };
+            for (const g of batchGroups(list, platform).values()) {
+              const pids = g.idx.map((i) => list[i].listing.pid);
+              const hk = `${key}|${g.brand.toLowerCase()}|${g.location.id}`;
+              info.wanted += pids.length;
+              await pace();
+              const r = await readBrand({
+                platform, brand: g.brand, location: g.location, pids, hint: batchHints[hk], pace,
+                fetchPage: (vars) => fetchListing(batchPlatform, vars, { rawText: true, onNote: (n) => setNote(key, n) }),
+              });
+              info.pages += r.pages;
+              if (r.error) info.error = r.error;
+              if (r.error === 'http_429') rateLimited = true;
+              if (r.hint) nextHints[hk] = r.hint;
+              for (const i of g.idx) { const it = r.found.get(list[i].listing.pid); if (it) fromList.set(i, it); }
+            }
+            info.found = fromList.size;
+            const sample = [...fromList.keys()].sort(() => Math.random() - 0.5).slice(0, platform.batch.audit ?? 2);
+            for (const i of sample) {
+              await pace();
+              const obs = await check(list[i]);
+              await record(i, obs);
+              done.add(i);
+              if (obs.ok) info.audited++;
+              if (!agrees(obs, fromList.get(i))) {
+                const it = fromList.get(i);
+                info.mismatch = { pid: list[i].listing.pid, page: [obs.price, obs.mrp, obs.inStock], list: [it.price, it.mrp, it.inStock] };
+              }
+            }
+            if (!info.mismatch) {
+              info.used = true;
+              for (const [i, it] of fromList) if (!done.has(i)) { await record(i, { ...listObservation(list[i], it), runId }); done.add(i); }
+            }
+            batchInfo[key] = info;
+            setNote(key, null);
+          }
+          const left = list.length - done.size;
+          if (spread && left > 1) {
+            const windowLeft = startedAt + Number(settings.intervalMinutes || 10) * 60000 * SPREAD_SHARE - Date.now();
+            spreadMs = Math.max(0, windowLeft) / left;
+          }
+
           let streak = [];
           for (let i = 0; i < list.length; i++) {
-            if (i > 0) await gap();
+            if (done.has(i)) continue;
+            await pace();
             const obs = await check(list[i]);
             await record(i, obs);
             // An app not delivering to one pincode isn't the app failing.
@@ -289,7 +390,7 @@ export async function runCycle(trigger = 'alarm') {
               if (streak.length < max) continue;
             }
             // Mark the rest as skipped so they show a reason instead of waiting forever.
-            for (let j = i + 1; j < list.length; j++) await record(j, { ...skippedObs(list[j], results[i].error), runId });
+            for (let j = i + 1; j < list.length; j++) if (!done.has(j)) await record(j, { ...skippedObs(list[j], results[i].error), runId });
             break;
           }
 
@@ -321,6 +422,7 @@ export async function runCycle(trigger = 'alarm') {
       })
     );
     await savePacing(nextPacing);
+    await chrome.storage.local.set({ batchHints: nextHints });
 
     await persistListingUpdates(observations);
     for (const o of observations) delete o.listingUpdate;
@@ -353,6 +455,7 @@ export async function runCycle(trigger = 'alarm') {
         lastTrigger: trigger,
         lastTotals: totals,
         skippedPlatforms,
+        ...(Object.keys(batchInfo).length ? { brandPages: batchInfo } : {}),
         nextRunAt: nextAlarm?.scheduledTime ?? null,
       },
     });

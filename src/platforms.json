@@ -761,6 +761,21 @@
       },
       "derive": {
         "pageUri": "/a/p/b?pid={{pid}}"
+      },
+      "batch": {
+        "format": "flipkartSearch",
+        "query": "words",
+        "perPage": 40,
+        "maxPages": 20,
+        "audit": 2,
+        "request": {
+          "url": "https://www.flipkart.com/search?q={{query}}&page={{page}}",
+          "method": "GET",
+          "headers": {
+            "accept": "text/html,application/xhtml+xml",
+            "accept-language": "en-IN,en;q=0.9"
+          }
+        }
       }
     },
     "myntra": {
@@ -846,6 +861,22 @@
         "url": "https://www.myntra.com",
         "cookie": "at",
         "warmUrl": "https://www.myntra.com/"
+      },
+      "batch": {
+        "format": "myntraSearch",
+        "query": "slug",
+        "perPage": 50,
+        "maxPages": 15,
+        "audit": 2,
+        "request": {
+          "url": "https://www.myntra.com/gateway/v4/search/{{query}}?rows=50&o={{offset}}&plaEnabled=false&xdEnabled=false&isFacet=true&p={{page}}",
+          "method": "GET",
+          "headers": {
+            "accept": "application/json",
+            "x-myntraweb": "Yes",
+            "x-requested-with": "browser"
+          }
+        }
       }
     },
     "shopify": {
