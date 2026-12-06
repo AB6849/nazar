@@ -8,6 +8,8 @@
 /** True when the app is checked once per pincode (rather than once, at the browser's address). */
 export const perLocation = (platform) => platform?.locationMode === 'headers' || platform?.locationMode === 'cookies';
 
+import { warmUp } from './session.js';
+
 const YEAR_S = 365 * 24 * 3600;
 const enc = (o) => encodeURIComponent(JSON.stringify(o));
 
@@ -35,9 +37,16 @@ const SETTERS = {
     ],
     // Zepto prices from a dark store; ask Zepto which stores serve this spot.
     async build({ latitude, longitude }) {
-      const res = await fetch(`https://bff-gateway.zepto.com/serviceability-service/api/v1/serviceability?lat=${latitude}&long=${longitude}`, { credentials: 'include', cache: 'no-store' });
-      const data = (await res.json().catch(() => null))?.data;
-      const stores = (data?.stores || []).filter((s) => s.serviceable && s.storeId);
+      const ask = async () => {
+        const res = await fetch(`https://bff-gateway.zepto.com/serviceability-service/api/v1/serviceability?lat=${latitude}&long=${longitude}`, { credentials: 'include', cache: 'no-store' });
+        return (await res.json().catch(() => null))?.data || null;
+      };
+      // Without Zepto's bot-check cookies the lookup answers 202 with an empty body (seen on a
+      // fresh or just-restarted browser). Let zepto.com load once to get them, then ask again.
+      let data = await ask();
+      if (!data && (await warmUp('https://www.zepto.com/'))) data = await ask();
+      if (!data) throw Object.assign(new Error('blocked_or_logged_out'), { code: 'blocked_or_logged_out' });
+      const stores = (data.stores || []).filter((s) => s.serviceable && s.storeId);
       if (!stores.length) throw Object.assign(new Error('not_serviceable'), { code: 'not_serviceable' });
       const fmt = (s) => s && { etaInMinutes: '10', isDeliverable: true, isNightlyStore: !!s.isNightlyStore, serviceable: true, storeConstruct: s.storeConstruct, storeId: s.storeId };
       const serviceability = { primaryStore: fmt(stores[0]), secondaryStore: fmt(stores[1]) || null, storesData: Object.fromEntries(stores.map((s) => [s.storeId, fmt(s)])) };

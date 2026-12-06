@@ -16,8 +16,18 @@ globalThis.chrome = {
     remove: async ({ url, name }) => { const i = jar.findIndex((c) => match(c, { url, name }) && c.hostOnly); if (i >= 0) jar.splice(i, 1); },
   },
 };
+// Zepto's bot check: until zepto.com has loaded in a tab, the lookup answers 202 with no body.
+let botCheckPassed = true;
+const opened = [];
+const tabListeners = new Set();
+globalThis.chrome.tabs = {
+  onUpdated: { addListener: (f) => tabListeners.add(f), removeListener: (f) => tabListeners.delete(f) },
+  create: async ({ url }) => { opened.push(url); botCheckPassed = true; setTimeout(() => tabListeners.forEach((f) => f(1, { status: 'complete' })), 0); return { id: 1 }; },
+  remove: async () => {},
+};
 globalThis.fetch = async (url) => {
   const u = new URL(url);
+  if (!botCheckPassed) return new Response(null, { status: 202 });
   const lat = Number(u.searchParams.get('lat'));
   const stores = lat > 13 ? [] : [{ serviceable: true, storeId: `store-${lat}`, storeConstruct: 'X' }, { serviceable: true, storeId: 'second', storeConstruct: 'Y' }];
   return new Response(JSON.stringify({ data: { stores } }));
@@ -46,6 +56,19 @@ test("Zepto: picks the pincode's own store; a pincode Zepto doesn't serve is rep
   await restore();
   assert.equal(value('prev_store_id'), undefined); // there was none before
   await assert.rejects(useLocation('zepto', { latitude: 13.5, longitude: 77.6 }), { code: 'not_serviceable' });
+});
+
+test("Zepto: an empty answer (bot check) loads zepto.com once and asks again, then says blocked, not 'no delivery'", { timeout: 20000 }, async () => {
+  botCheckPassed = false;
+  const restore = await useLocation('zepto', { latitude: 12.92, longitude: 77.65 });
+  assert.deepEqual(opened, ['https://www.zepto.com/']);
+  assert.equal(value('prev_store_id'), 'store-12.92');
+  await restore();
+  // Still blocked, and the site was just loaded: no second tab within 10 minutes, and an honest error.
+  botCheckPassed = false;
+  chrome.tabs.create = async () => { throw new Error('should not open again'); };
+  await assert.rejects(useLocation('zepto', { latitude: 12.92, longitude: 77.65 }), { code: 'blocked_or_logged_out' });
+  botCheckPassed = true;
 });
 
 test('apps without a location setter, or a pincode without coordinates, change nothing', async () => {

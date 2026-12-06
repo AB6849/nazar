@@ -54,6 +54,20 @@ function openBriefly(url, holdMs = 3500, timeoutMs = 15000) {
 }
 
 /**
+ * Let a site's own page run once so it renews its cookies (e.g. Zepto's bot check, which a fresh
+ * or restarted browser doesn't have yet). At most once per site every 10 minutes. Returns
+ * whether it ran (false when rate-limited or with no tabs to open, e.g. in tests or on the website).
+ */
+export async function warmUp(url) {
+  if (!globalThis.chrome?.tabs) return false;
+  const key = `warm:${new URL(url).host}`;
+  if (Date.now() - (lastAttempt.get(key) || 0) < RETRY_GAP_MS) return false;
+  lastAttempt.set(key, Date.now());
+  await openBriefly(url, 6000, 25000);
+  return true;
+}
+
+/**
  * Make sure the site's access cookie is valid. `session` = { url, cookie, warmUrl }.
  * `force` renews even if the cookie looks fine (after the site answered 401).
  */
