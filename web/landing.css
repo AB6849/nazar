@@ -159,7 +159,7 @@ html { scroll-behavior: smooth; }
 .how li span { color: #c3cbea; font-size: 15.500px; line-height: 1.55; }
 
 /* ---------- pricing ---------- */
-.plans { margin-top: 48px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; align-items: stretch; }
+.plans { margin-top: 48px; max-width: 820px; display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px; align-items: stretch; }
 .plans article { position: relative; display: flex; flex-direction: column; background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .14); border-radius: 22px; padding: 32px; }
 .plans h3 { font-size: 24px; font-weight: 800; letter-spacing: -0.03em; }
 .plans .for { margin-top: 6px; min-height: 3em; font-size: 15.500px; }
