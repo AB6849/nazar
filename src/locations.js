@@ -41,8 +41,13 @@ const SETTERS = {
         const res = await fetch(`https://bff-gateway.zepto.com/serviceability-service/api/v1/serviceability?lat=${latitude}&long=${longitude}`, { credentials: 'include', cache: 'no-store' });
         return (await res.json().catch(() => null))?.data || null;
       };
-      // Without Zepto's bot-check cookies the lookup answers 202 with an empty body (seen on a
-      // fresh or just-restarted browser). Let zepto.com load once to get them, then ask again.
+      // Zepto's bot-check pass lasts only minutes. Someone shopping on Zepto keeps it fresh; a
+      // checker nobody browses on doesn't, and its product pages then come back without the
+      // product. So let zepto.com load first (at most once every 3 minutes, so once per check),
+      // before this pincode's cookies are written. Checks that did this passed; ones that didn't failed.
+      await warmUp('https://www.zepto.com/');
+      // Without the bot-check cookies the lookup answers 202 with an empty body. If it still does,
+      // try once more (warmUp is rate-limited, so this only reloads when the first one didn't run).
       let data = await ask();
       if (!data && (await warmUp('https://www.zepto.com/'))) data = await ask();
       if (!data) throw Object.assign(new Error('blocked_or_logged_out'), { code: 'blocked_or_logged_out' });

@@ -49,7 +49,9 @@ test('Instamart: both cookie copies point at the pincode, then go back to the or
 });
 
 test("Zepto: picks the pincode's own store; a pincode Zepto doesn't serve is reported, not guessed", async () => {
+  botCheckPassed = false; // a checker nobody browses on: the pass has expired
   const restore = await useLocation('zepto', { latitude: 12.92, longitude: 77.65 });
+  assert.deepEqual(opened, ['https://www.zepto.com/']); // zepto.com loaded first, renewing it
   assert.equal(value('prev_store_id'), 'store-12.92');
   assert.equal(JSON.parse(decodeURIComponent(value('serviceability'))).primaryStore.storeId, 'store-12.92');
   assert.equal(value('latitude'), '12.92');
@@ -58,13 +60,7 @@ test("Zepto: picks the pincode's own store; a pincode Zepto doesn't serve is rep
   await assert.rejects(useLocation('zepto', { latitude: 13.5, longitude: 77.6 }), { code: 'not_serviceable' });
 });
 
-test("Zepto: an empty answer (bot check) loads zepto.com once and asks again, then says blocked, not 'no delivery'", { timeout: 20000 }, async () => {
-  botCheckPassed = false;
-  const restore = await useLocation('zepto', { latitude: 12.92, longitude: 77.65 });
-  assert.deepEqual(opened, ['https://www.zepto.com/']);
-  assert.equal(value('prev_store_id'), 'store-12.92');
-  await restore();
-  // Still blocked, and the site was just loaded: no second tab within 3 minutes, and an honest error.
+test("Zepto: still blocked right after loading zepto.com: no second tab within 3 minutes, says blocked, not 'no delivery'", async () => {
   botCheckPassed = false;
   chrome.tabs.create = async () => { throw new Error('should not open again'); };
   await assert.rejects(useLocation('zepto', { latitude: 12.92, longitude: 77.65 }), { code: 'blocked_or_logged_out' });
