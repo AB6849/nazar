@@ -55,13 +55,14 @@ function openBriefly(url, holdMs = 3500, timeoutMs = 15000) {
 
 /**
  * Let a site's own page run once so it renews its cookies (e.g. Zepto's bot check, which a fresh
- * or restarted browser doesn't have yet). At most once per site every 10 minutes. Returns
- * whether it ran (false when rate-limited or with no tabs to open, e.g. in tests or on the website).
+ * or restarted browser doesn't have yet, and whose token lasts only minutes). At most once per
+ * site every `gapMs` (3 minutes by default). Returns whether it ran (false when rate-limited or
+ * with no tabs to open, e.g. in tests or on the website).
  */
-export async function warmUp(url) {
+export async function warmUp(url, { gapMs = 3 * 60 * 1000 } = {}) {
   if (!globalThis.chrome?.tabs) return false;
   const key = `warm:${new URL(url).host}`;
-  if (Date.now() - (lastAttempt.get(key) || 0) < RETRY_GAP_MS) return false;
+  if (Date.now() - (lastAttempt.get(key) || 0) < gapMs) return false;
   lastAttempt.set(key, Date.now());
   await openBriefly(url, 6000, 25000);
   return true;

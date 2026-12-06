@@ -64,7 +64,7 @@ test("Zepto: an empty answer (bot check) loads zepto.com once and asks again, th
   assert.deepEqual(opened, ['https://www.zepto.com/']);
   assert.equal(value('prev_store_id'), 'store-12.92');
   await restore();
-  // Still blocked, and the site was just loaded: no second tab within 10 minutes, and an honest error.
+  // Still blocked, and the site was just loaded: no second tab within 3 minutes, and an honest error.
   botCheckPassed = false;
   chrome.tabs.create = async () => { throw new Error('should not open again'); };
   await assert.rejects(useLocation('zepto', { latitude: 12.92, longitude: 77.65 }), { code: 'blocked_or_logged_out' });

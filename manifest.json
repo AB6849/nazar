@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Nazar",
-  "version": "1.6.10",
+  "version": "1.6.11",
   "description": "Keep a nazar on every shelf: your prices, MRP and stock on Blinkit, Zepto, Instamart, Amazon, Flipkart, Myntra and more, every 10 minutes, per pincode.",
   "background": {
     "service_worker": "src/background.js",

@@ -1,7 +1,7 @@
 import { fill, placeholders } from './template.js';
 import { parseResponse } from './parse.js';
 import { attachSiteCookies } from '../dnr.js';
-import { ensureSession, tokenFresh } from '../session.js';
+import { ensureSession, tokenFresh, warmUp } from '../session.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -33,6 +33,7 @@ export async function fetchListing(platform, vars, { debug = false, onNote, fetc
     onNote?.(null);
   }
   let renewed = false;
+  let warmed = false;
 
   for (let attempt = 0; ; attempt++) {
     let res;
@@ -55,6 +56,20 @@ export async function fetchListing(platform, vars, { debug = false, onNote, fetc
     if ((res.status === 401 || res.status === 403) && platform.session && !renewed) {
       renewed = true;
       if (await ensureSession(platform.session, { force: true, beforeFetch: cookies })) continue;
+    }
+
+    // A bot check (AWS WAF, used by Zepto) answers 202 with a challenge page instead of the
+    // product until the site's own page has run and renewed its token, which lasts only minutes.
+    // A browser someone shops in keeps it fresh; a checker alone doesn't. Load the site once, then ask again.
+    if (res.headers?.get?.('x-amzn-waf-action') === 'challenge') {
+      if (!warmed) {
+        warmed = true;
+        onNote?.(`Passing ${platform.label}'s bot check…`);
+        const ran = await warmUp(`${new URL(req.url).origin}/`);
+        onNote?.(null);
+        if (ran) continue;
+      }
+      return { ok: false, status: res.status, error: 'blocked_or_logged_out', ms: Date.now() - started };
     }
 
     if (!res.ok) {
