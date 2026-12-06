@@ -64,8 +64,13 @@ self_update() {
   me="$PREFIX/bin/nazar"
   curl -fsS --max-time 30 "$RELAY/android-nazar.sh" -o "$me.new" 2>/dev/null \
     && head -1 "$me.new" | grep -q '^#!' && ! cmp -s "$me.new" "$me" \
-    && chmod 700 "$me.new" && mv "$me.new" "$me" && say "nazar command updated"
+    && chmod 700 "$me.new" && mv "$me.new" "$me" && updated=1
   rm -f "$me.new"
+  [ -n "$updated" ] || return 0
+  say "nazar command updated"
+  # The keeper becomes the new version in place (same process, so `nazar stop` still finds it). It
+  # adopts the Chromium that's already running rather than starting another.
+  if [ -n "$IN_KEEPER" ]; then say "keeper restarting on the new version"; exec "$me" keeper; fi
 }
 
 # Chromium only keeps an extension loaded from a folder switched on while developer mode is on
@@ -90,10 +95,37 @@ PY
   fi
 }
 
-# Runs in the background: keeps the screen server and Chromium up, and checks for updates hourly.
+# Watchdog: Chromium can be running while Nazar inside it is stuck or switched off (it happened on
+# 2026-12-06). Nazar checks in with the relay every minute, so if the relay hasn't heard from it for
+# 20 minutes while Chromium has been up for 15, restart Chromium (at most once every 30 minutes).
+# Offline phone or relay: nothing a restart would fix, so it does nothing.
+watchdog() {
+  . "$CONF" 2>/dev/null || return 0
+  chromium_up || return 0
+  now=$(date +%s)
+  [ $((now - chromium_started)) -ge 900 ] || return 0
+  [ $((now - last_heal)) -ge 1800 ] || return 0
+  hello=$(relay_get -fsS --max-time 20 "$RELAY/v1/hello" 2>/dev/null) || return 0
+  seen=$(printf '%s' "$hello" | sed -n 's/.*"serverSeenAt":\([0-9][0-9]*\).*/\1/p')
+  [ -n "$seen" ] || return 0
+  quiet=$(( (now - seen / 1000) / 60 ))
+  [ "$quiet" -ge 20 ] || return 0
+  say "watchdog: Nazar has been silent for $quiet min; restarting Chromium"
+  last_heal=$now
+  pkill -TERM chromium 2>/dev/null
+  for _ in 1 2 3 4 5 6 7 8 9 10; do chromium_up || break; sleep 1; done
+  pkill -KILL chromium 2>/dev/null
+}
+
+# Runs in the background: keeps the screen server and Chromium up, checks for updates hourly, and
+# restarts Chromium when Nazar inside it has gone quiet.
 keeper() {
+  IN_KEEPER=1
   termux-wake-lock 2>/dev/null
   last_update=0
+  last_watch=0
+  last_heal=0
+  chromium_started=0
   cpid=
   # Stopping the keeper stops Chromium too (cleanly, so it saves its tabs). Sleeps run in the
   # background with `wait`, so a stop takes effect at once instead of after the current sleep
@@ -107,13 +139,18 @@ keeper() {
     fi
     now=$(date +%s)
     if [ $((now - last_update)) -ge 3600 ]; then update; self_update; last_update=$now; fi
-    if [ -z "$cpid" ] || ! kill -0 "$cpid" 2>/dev/null; then
+    if [ $((now - last_watch)) -ge 300 ]; then watchdog; last_watch=$(date +%s); fi
+    # A Chromium already running (e.g. after the keeper updated itself) is adopted, not started twice.
+    if [ -z "$cpid" ] && chromium_up; then cpid=adopted; chromium_started=$now; fi
+    if [ "$cpid" = adopted ] && chromium_up; then :
+    elif [ -z "$cpid" ] || [ "$cpid" = adopted ] || ! kill -0 "$cpid" 2>/dev/null; then
       if [ -n "$cpid" ]; then say "Chromium stopped; starting it again"; else say "starting Chromium"; fi
       # Chromium logs a lot of harmless noise; keep only the latest start's.
       [ -f "$N/chromium.log" ] && [ "$(wc -c < "$N/chromium.log")" -gt 5000000 ] && : > "$N/chromium.log"
       dev_mode
       proot-distro login debian --shared-tmp --bind "$OPT:/opt/nazar" -- /opt/nazar/run.sh >> "$N/chromium.log" 2>&1 &
       cpid=$!
+      chromium_started=$(date +%s)
       nap 30
     fi
     nap 60

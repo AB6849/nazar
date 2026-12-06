@@ -13,6 +13,7 @@ import { telegramChanges } from './telegram.js';
 import { resolveInstamartVariant } from './resolvers.js';
 import { getSync, serverPush, relayFetcher } from './sync.js';
 import { perLocation, useLocation } from './locations.js';
+import { isTransient, unblock, nextPace, loadPacing, savePacing } from './heal.js';
 
 // Platform `resolver` hooks: turn an ID that didn't work into one that does.
 const RESOLVERS = { instamartVariant: (listing) => resolveInstamartVariant(listing.pid) };
@@ -203,61 +204,123 @@ export async function runCycle(trigger = 'alarm') {
       skippedBecause: reason,
     });
 
-    // Platforms run in parallel; requests within a platform run one at a time,
-    // spaced out, with a circuit breaker so a blocked platform isn't hammered.
+    // Self-healing (see heal.js): extra spacing for shops that rate-limited us recently.
+    const pacing = await loadPacing();
+    const nextPacing = { ...pacing };
+
+    // Platforms run in parallel; requests within a platform run one at a time, spaced out, with a
+    // circuit breaker so a blocked platform isn't hammered. Before the breaker trips, the shop's own
+    // site is opened once to unblock it and the failed products are checked again; at the end, anything
+    // that failed for a temporary reason gets one more, slower try.
     await Promise.all(
       Object.entries(byPlatform).map(async ([key, list]) => {
-        let consecutiveFails = 0;
+        const platform = platforms[key];
+        const max = settings.maxConsecutiveFailures;
+        const extraMs = pacing[key] || 0;
+        const gap = (k = 1) => sleep((settings.requestDelayMs + Math.random() * settings.jitterMs) * k + extraMs);
         // Cookie-located apps (Zepto, Instamart): check one pincode at a time, switching the app's location between them.
-        const cookieMode = platforms[key].locationMode === 'cookies';
+        const cookieMode = platform.locationMode === 'cookies';
         if (cookieMode) list.sort((a, b) => String(a.location.id).localeCompare(String(b.location.id)));
         let restore = null;
         let atLocation = null;
         let locationError = null;
-        try {
-        for (let i = 0; i < list.length; i++) {
-          if (i > 0) await sleep(settings.requestDelayMs + Math.random() * settings.jitterMs);
-          if (cookieMode && list[i].location.id !== atLocation) {
-            if (restore) await restore();
-            restore = null;
-            atLocation = list[i].location.id;
-            locationError = null;
-            try {
-              restore = await useLocation(key, list[i].location);
-            } catch (e) {
-              locationError = e.code || 'location_failed';
-            }
+        let healed = false;
+        let rateLimited = false;
+
+        const goTo = async (location) => {
+          if (!cookieMode || location.id === atLocation?.id) return;
+          if (restore) await restore();
+          restore = null;
+          atLocation = location;
+          locationError = null;
+          try {
+            restore = await useLocation(key, location);
+          } catch (e) {
+            locationError = e.code || 'location_failed';
           }
+        };
+        const check = async (job) => {
+          await goTo(job.location);
           const obs = locationError
-            ? { ...skippedObs(list[i], locationError), error: locationError, skippedBecause: undefined }
-            : await runJob(list[i], platforms[key], { onNote: (n) => setNote(key, n) });
+            ? { ...skippedObs(job, locationError), error: locationError, skippedBecause: undefined }
+            : await runJob(job, platform, { onNote: (n) => setNote(key, n) });
+          if (obs.error === 'http_429') rateLimited = true;
           obs.runId = runId;
-          observations.push(obs);
-          apps[key].done++;
+          return obs;
+        };
+        // Open the shop's own site so it renews its cookies (bot check, session). A cookie-located app's
+        // site loads at the browser's own address, then this pincode is set again.
+        const heal = async () => {
+          if (healed) return false;
+          healed = true;
+          setNote(key, `Unblocking ${platform.label}…`);
+          const here = atLocation;
+          if (cookieMode) { if (restore) await restore(); restore = null; atLocation = null; }
+          const ran = await unblock(platform);
+          if (here) await goTo(here);
+          setNote(key, null);
+          return ran;
+        };
+
+        const results = [];
+        const slot = []; // where each product's reading sits in `observations`
+        const record = async (i, obs) => {
+          if (slot[i] == null) { slot[i] = observations.push(obs) - 1; apps[key].done++; } else observations[slot[i]] = obs;
+          results[i] = obs;
           await recordLatest(obs);
           await pushProgress();
+        };
 
-          // An app not delivering to one pincode isn't the app failing.
-          if (locationError) continue;
-          consecutiveFails = obs.ok ? 0 : consecutiveFails + 1;
-          if (consecutiveFails >= settings.maxConsecutiveFailures) {
-            skippedPlatforms[key] = { reason: obs.error, skipped: list.length - i - 1 };
-            // Mark the rest as skipped so they show a reason instead of waiting forever.
-            for (const job of list.slice(i + 1)) {
-              const s = { ...skippedObs(job, obs.error), runId };
-              observations.push(s);
-              apps[key].done++;
-              await recordLatest(s);
+        try {
+          let streak = [];
+          for (let i = 0; i < list.length; i++) {
+            if (i > 0) await gap();
+            const obs = await check(list[i]);
+            await record(i, obs);
+            // An app not delivering to one pincode isn't the app failing.
+            if (locationError) continue;
+            if (obs.ok) { streak = []; continue; }
+            streak.push(i);
+            if (streak.length < max) continue;
+            // About to give up on this shop: unblock it once, then check this run of failures again.
+            if (isTransient(obs.error) && (await heal())) {
+              for (const j of streak) { await gap(); await record(j, await check(list[j])); }
+              streak = streak.filter((j) => !results[j].ok);
+              if (streak.length < max) continue;
             }
-            await pushProgress();
+            // Mark the rest as skipped so they show a reason instead of waiting forever.
+            for (let j = i + 1; j < list.length; j++) await record(j, { ...skippedObs(list[j], results[i].error), runId });
             break;
           }
-        }
+
+          // Second pass: whatever failed for a temporary reason, once more after a pause and slower
+          // (and with the site unblocked, unless that already happened this check).
+          const retry = list.map((_, i) => i).filter((i) => results[i] && !results[i].ok && isTransient(results[i].error)
+            && !(results[i].skippedBecause && !isTransient(results[i].skippedBecause)));
+          if (retry.length) {
+            setNote(key, `Retrying ${retry.length} that failed…`);
+            await sleep(settings.retryPauseMs ?? (rateLimited ? 30000 : 10000)); // (a setting only so tests needn't wait)
+            if (retry.some((i) => results[i].error !== 'http_429')) await heal();
+            let fails = 0;
+            for (const j of retry) {
+              await gap(2);
+              const obs = await check(list[j]);
+              await record(j, obs);
+              fails = obs.ok ? 0 : fails + 1;
+              if (fails >= max) break; // still blocked: leave the rest as they are
+            }
+            setNote(key, null);
+          }
         } finally {
           if (restore) await restore();
         }
+
+        const skipped = results.filter((r) => r.error === 'skipped_after_failures');
+        if (skipped.length) skippedPlatforms[key] = { reason: skipped[0].skippedBecause, skipped: skipped.length };
+        nextPacing[key] = nextPace(extraMs, rateLimited);
       })
     );
+    await savePacing(nextPacing);
 
     await persistListingUpdates(observations);
     for (const o of observations) delete o.listingUpdate;

@@ -62,7 +62,16 @@ To have it recover with nobody there, set **Settings → Lock screen → Screen 
 | `nazar log` | Follows the log (`~/.nazar/nazar.log`; Chromium's own output is in `~/.nazar/chromium.log`) |
 
 How it hangs together:
-- `nazar start` runs a keeper in the background. The keeper holds a wake lock, keeps the Termux:X11 screen server and Chromium running (restarting Chromium if it exits), and checks the relay for updates every hour.
+- `nazar start` runs a keeper in the background. The keeper:
+  - holds a wake lock;
+  - keeps the Termux:X11 screen server and Chromium running, restarting Chromium if it exits;
+  - switches on Chromium's developer mode before each start, which stops Chromium turning Nazar off when it reloads itself;
+  - checks the relay for a newer Nazar, and a newer `nazar` command, every hour. It never restarts Chromium for an update, because a restart keeps running the old cached code. Nazar reloads itself instead.
+- **Self-healing.** Nobody needs to watch it:
+  - **Watchdog:** if Chromium is running but Nazar hasn't checked in with the relay for 20 minutes, the keeper restarts Chromium. It does this at most once every 30 minutes, and does nothing while the phone is offline.
+  - **A shop that starts blocking:** wrong pages, logged out, bot checks. Before giving up on it, Nazar opens the shop's site in a background tab once, which renews its cookies, then checks those products again.
+  - **End of every check:** anything that failed for a temporary reason (blocked, rate-limited, network) gets one more, slower try. A shop that rate-limits gets more spacing on the next checks (2 to 12 seconds), which eases off once it stops.
+  - **What it can't fix:** a shop login that has really expired. Nazar never stores passwords. The app shows that shop as "Blocked"; sign in to it again in Chromium on the phone.
 - Chromium's profile, which holds the shop logins, is at `/root/.config/chromium` inside Debian.
 - The team code is in `~/.nazar/config`, which only Termux can read.
 - The scripts live in the repo at `scripts/android/`. `npm run pack` publishes them as `nazarapp.online/android.sh` and `/android-nazar.sh`.
