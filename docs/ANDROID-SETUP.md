@@ -48,6 +48,11 @@ It takes 10 to 20 minutes, mostly downloading. It asks for the team code once an
 ## 6. Switch over
 Once the phone shows prices, set the laptop's Nazar to **This device only shows prices**, or close Chrome there. Two checkers on one team double up the readings.
 
+## After a restart
+Nazar comes back by itself (Termux:Boot), but **only after the phone has been unlocked once**. Android keeps apps' files encrypted until the first unlock. So after a power cut or a system update restart, someone has to unlock the phone. Checks resume within about 2 minutes; this was tested on 2026-12-06.
+
+To have it recover with nobody there, set **Settings → Lock screen → Screen lock type → None**. The team's F62 is set up this way. The trade-off is that anyone holding the phone gets in, including the signed-in shop accounts and the team code. So keep it at home as a dedicated server, sign out of personal apps on it, and don't keep payment cards saved on the shop accounts.
+
 ## Day to day (in Termux)
 | Command | What it does |
 |---|---|
