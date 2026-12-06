@@ -43,11 +43,55 @@ update() {
     mkdir -p "$EXT"
     mv "$TMP/x/manifest.json" "$TMP/manifest.json"
     cp -r "$TMP/x/." "$EXT/" && cp "$TMP/manifest.json" "$EXT/manifest.json"
-    if [ "$(ver "$EXT/manifest.json")" = "$new" ]; then say "updated ${cur:-nothing} -> $new"; else say "update: could not write to $EXT"; fi
+    if [ "$(ver "$EXT/manifest.json")" = "$new" ]; then
+      say "updated ${cur:-nothing} -> $new"
+      # Load the new version by restarting Chromium rather than trusting Nazar's own reload:
+      # Chromium switches a self-reloaded extension off unless developer mode is on.
+      # (Only with the keeper running, which starts it again with developer mode on.)
+      if [ -n "$cur" ] && running && chromium_up; then
+        say "restarting Chromium for $new"
+        pkill -TERM chromium 2>/dev/null
+        for _ in 1 2 3 4 5 6 7 8 9 10; do chromium_up || break; sleep 1; done
+      fi
+    else
+      say "update: could not write to $EXT"
+    fi
   else
     say "update: download failed"
   fi
   rm -rf "$TMP"
+}
+
+# Keep this command itself current (written beside, then moved: a running copy is never touched).
+self_update() {
+  . "$CONF" 2>/dev/null || return 0
+  me="$PREFIX/bin/nazar"
+  curl -fsS --max-time 30 "$RELAY/android-nazar.sh" -o "$me.new" 2>/dev/null \
+    && head -1 "$me.new" | grep -q '^#!' && ! cmp -s "$me.new" "$me" \
+    && chmod 700 "$me.new" && mv "$me.new" "$me" && say "nazar command updated"
+  rm -f "$me.new"
+}
+
+# Chromium only keeps an extension loaded from a folder switched on while developer mode is on
+# (without it, Nazar's own reload after an update gets it disabled). Set it before each start.
+dev_mode() {
+  cat > "$OPT/devmode.py" <<'PY'
+import json, os
+p = '/root/.config/chromium/Default/Preferences'
+if os.path.exists(p):
+    d = json.load(open(p))
+    ui = d.setdefault('extensions', {}).setdefault('ui', {})
+    if ui.get('developer_mode') is not True:
+        ui['developer_mode'] = True
+        json.dump(d, open(p + '.tmp', 'w'), separators=(',', ':'))
+        os.replace(p + '.tmp', p)
+        print('developer mode switched on')
+PY
+  if ! out=$(proot-distro login debian --bind "$OPT:/opt/nazar" -- python3 /opt/nazar/devmode.py 2>&1); then
+    say "dev mode: could not set ($out)"
+  elif [ -n "$out" ]; then
+    say "$out"
+  fi
 }
 
 # Runs in the background: keeps the screen server and Chromium up, and checks for updates hourly.
@@ -66,11 +110,12 @@ keeper() {
       nap 4
     fi
     now=$(date +%s)
-    if [ $((now - last_update)) -ge 3600 ]; then update; last_update=$now; fi
+    if [ $((now - last_update)) -ge 3600 ]; then update; self_update; last_update=$now; fi
     if [ -z "$cpid" ] || ! kill -0 "$cpid" 2>/dev/null; then
       if [ -n "$cpid" ]; then say "Chromium stopped; starting it again"; else say "starting Chromium"; fi
       # Chromium logs a lot of harmless noise; keep only the latest start's.
       [ -f "$N/chromium.log" ] && [ "$(wc -c < "$N/chromium.log")" -gt 5000000 ] && : > "$N/chromium.log"
+      dev_mode
       proot-distro login debian --shared-tmp --bind "$OPT:/opt/nazar" -- /opt/nazar/run.sh >> "$N/chromium.log" 2>&1 &
       cpid=$!
       nap 30
