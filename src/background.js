@@ -3,10 +3,11 @@ import { getPlatformConfig, refreshRemoteConfig } from './config.js';
 import { installHeaderRules } from './dnr.js';
 import { getState } from './state.js';
 import { addObservations } from './store.js';
-import { runCycle, runJob, sessionLocation, persistListingUpdates } from './runner.js';
+import { runCycle, runJob, jobVars, sessionLocation, persistListingUpdates } from './runner.js';
 import { clearUnseen, showBadge } from './alerts.js';
 import { playChime } from './chime.js';
-import { perLocation, useLocation } from './locations.js';
+import { perLocation, switchesLocation, useLocation } from './locations.js';
+import { myntraCheck, myntraItem } from './delivery.js';
 import { sendTelegram, findChat } from './telegram.js';
 import { SYNC_ALARM, getSync, syncNow, connect, disconnect, createTeam, ensureSyncAlarm, requestRun, pushConfigIfChanged } from './sync.js';
 
@@ -15,7 +16,7 @@ const ALARM = 'tick';
 // The version this code is (a test keeps it equal to manifest.json). After a browser restart,
 // Chromium can run the extension's old cached background code under a new manifest; then this
 // differs from the manifest's version, and a reload loads the new code. At most once a minute.
-export const CODE_VERSION = '1.6.17';
+export const CODE_VERSION = '1.6.18';
 (async () => {
   if (chrome.runtime.getManifest().version === CODE_VERSION) return;
   const { staleReloadAt } = await chrome.storage.local.get('staleReloadAt');
@@ -164,8 +165,19 @@ const handlers = {
     let restore = null;
     let obs;
     try {
-      if (platforms[platform]?.locationMode === 'cookies') restore = await useLocation(platform, location);
-      obs = await runJob({ product, platformKey: platform, listing, location }, platforms[platform], { debug: true });
+      const spec = platforms[platform];
+      if (switchesLocation(spec)) restore = await useLocation(platform, location, { platform: spec, home: sessionLocation(locations, settings) });
+      let text = null;
+      obs = await runJob({ product, platformKey: platform, listing, location }, spec, { debug: true, onText: (t) => { text = t; } });
+      // Same price everywhere, delivery by pincode (Myntra): ask about this pincode too.
+      if (spec?.delivery && obs.ok && location.pincode && text) {
+        let item = null;
+        try { item = myntraItem(JSON.parse(text)?.style, jobVars({ product, platformKey: platform, listing, location }, spec).size); } catch { item = null; }
+        const answer = item ? await myntraCheck(spec, location.pincode, [item]) : null;
+        const delivers = answer instanceof Map ? answer.get(item.skuId) : undefined;
+        if (delivers === false) obs = { ...obs, inStock: false, serviceability: 'not_deliverable' };
+        else if (delivers === true) obs = { ...obs, serviceability: 'deliverable' };
+      }
     } catch (e) {
       return { ok: false, error: e.code || e.message, locationName: location.name };
     } finally {

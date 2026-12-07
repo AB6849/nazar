@@ -5,12 +5,26 @@ import { ensureSession, tokenFresh, warmUp } from '../session.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// Flipkart's API lives on numbered servers (1.rome…, 2.rome…) and a browser session belongs to one:
+// asking another answers 406 "DC Change" with the right number. Remembered per shop until the worker restarts.
+const serverFor = new Map();
+const onServer = (url, n) => url.replace(/^https:\/\/\d+\.rome\./, `https://${n}.rome.`);
+export function dcChange(status, text) {
+  if (status !== 406 || !/DC Change/i.test(text || '')) return null;
+  try {
+    const id = String(JSON.parse(text)?.RESPONSE?.id ?? '');
+    return /^\d+$/.test(id) ? id : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Fetch and parse one listing on one platform for one location.
  * Runs in the service worker with the user's cookies for that platform
  * (credentials: 'include'), the same way the platform's own web app calls it.
  */
-export async function fetchListing(platform, vars, { debug = false, onNote, fetchImpl = fetch, rawText = false } = {}) {
+export async function fetchListing(platform, vars, { debug = false, onNote, fetchImpl = fetch, rawText = false, onText } = {}) {
   const missing = [...placeholders(platform.request)].filter((k) => vars[k] == null || vars[k] === '');
   if (missing.length) return { ok: false, error: `missing_${missing.join('_')}` };
 
@@ -21,6 +35,7 @@ export async function fetchListing(platform, vars, { debug = false, onNote, fetc
     credentials: 'include',
     cache: 'no-store',
   };
+  if (platform.romeServers && serverFor.has(platform.label)) req.url = onServer(req.url, serverFor.get(platform.label));
   if (req.body != null) init.body = typeof req.body === 'string' ? req.body : JSON.stringify(req.body);
 
   const delays = platform.retryDelays || [1500, 4000];
@@ -34,6 +49,7 @@ export async function fetchListing(platform, vars, { debug = false, onNote, fetc
   }
   let renewed = false;
   let warmed = false;
+  let moved = false;
 
   for (let attempt = 0; ; attempt++) {
     let res;
@@ -72,12 +88,23 @@ export async function fetchListing(platform, vars, { debug = false, onNote, fetc
       return { ok: false, status: res.status, error: 'blocked_or_logged_out', ms: Date.now() - started };
     }
 
+    if (res.status === 406 && platform.romeServers && !moved) {
+      const id = dcChange(res.status, await (res.clone ? res.clone() : res).text().catch(() => ''));
+      if (id) {
+        moved = true;
+        serverFor.set(platform.label, id);
+        req.url = onServer(req.url, id);
+        continue;
+      }
+    }
+
     if (!res.ok) {
       const hint = res.status === 401 || res.status === 403 ? 'blocked_or_logged_out' : `http_${res.status}`;
       return { ok: false, status: res.status, error: hint, ms: Date.now() - started };
     }
 
     const text = await res.text();
+    onText?.(text);
     if (rawText) return { ok: true, text, status: res.status, ms: Date.now() - started }; // a brand page: batch.js reads it
     const parsed = parseResponse(text, platform.parse, vars);
     const result = { ...parsed, status: res.status, ms: Date.now() - started };

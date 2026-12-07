@@ -552,7 +552,7 @@
     },
     "amazon": {
       "label": "Amazon",
-      "locationMode": "session",
+      "locationMode": "switch",
       "productUrl": "https://www.amazon.in/dp/{{pid}}?th=1&psc=1",
       "urlPatterns": [
         "amazon\\.in/(?:[^?#]*?/)?(?:dp|gp/product|gp/aw/d)/(?<pid>[A-Z0-9]{10})",
@@ -562,7 +562,8 @@
         "hosts": [
           "www.amazon.in"
         ],
-        "referer": "https://www.amazon.in/"
+        "referer": "https://www.amazon.in/",
+        "origin": "https://www.amazon.in"
       },
       "request": {
         "url": "https://www.amazon.in/dp/{{pid}}?th=1&psc=1",
@@ -672,11 +673,12 @@
           }
         ],
         "stockDefault": "out"
-      }
+      },
+      "checkPincode": true
     },
     "flipkart": {
       "label": "Flipkart",
-      "locationMode": "session",
+      "locationMode": "switch",
       "productUrl": "https://www.flipkart.com{{pageUri}}",
       "urlPatterns": [
         "flipkart\\.com/[^#]*?[?&]pid=(?<pid>[A-Z0-9]+)",
@@ -684,7 +686,7 @@
       ],
       "dnr": {
         "hosts": [
-          "1.rome.api.flipkart.com"
+          "rome.api.flipkart.com"
         ],
         "origin": "https://www.flipkart.com",
         "referer": "https://www.flipkart.com/"
@@ -736,6 +738,10 @@
         ],
         "stock": [
           {
+            "path": "RESPONSE.pageData.pageContext.fdpEventTracking.events.psi.pls.unserviceabilityReason",
+            "outOfStockMatch": "."
+          },
+          {
             "path": "RESPONSE.pageData.pageContext.fdpEventTracking.events.psi.pls.availabilityStatus",
             "outOfStock": [
               "OUT_OF_STOCK",
@@ -778,7 +784,8 @@
             "accept-language": "en-IN,en;q=0.9"
           }
         }
-      }
+      },
+      "romeServers": true
     },
     "myntra": {
       "label": "Myntra",
@@ -879,6 +886,9 @@
             "x-requested-with": "browser"
           }
         }
+      },
+      "delivery": {
+        "url": "https://www.myntra.com/gateway/v3/serviceability/check"
       }
     },
     "shopify": {

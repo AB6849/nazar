@@ -195,6 +195,7 @@ const ERROR_LABELS = {
   no_location: 'Needs a pincode', blocked_or_logged_out: 'Blocked or logged out', root_not_found: 'Not available here',
   price_missing: 'Price not found', extract_no_match: 'Page changed', http_429: 'Rate limited', instamart_unresolved: 'Not found on Instamart',
   needs_site_access: 'Needs access on the server', skipped_after_failures: 'Skipped this run', not_serviceable: 'No delivery here',
+  wrong_location: 'Wrong pincode', location_failed: "Couldn't set pincode", delivery_check_failed: 'Delivery not checked',
 };
 
 async function prices() {
@@ -302,7 +303,7 @@ function priceCell(product, key, o) {
     change ? h('div', { class: 'meta' }, changeBadge(change), change.fromPrice != null ? h('span', { class: 'was' }, 'was ', h('s', {}, rupees(change.fromPrice))) : null) : null,
     h('div', { class: 'meta' },
       o.varies ? variesNote(o.varies, platform.label) : null,
-      o.varies || o.inStock || change?.stock === 'out' ? null : h('span', { class: 'pill oos' }, 'Out of stock'),
+      o.varies || o.inStock || change?.stock === 'out' ? null : h('span', { class: 'pill oos' }, o.serviceability === 'not_deliverable' ? 'No delivery here' : 'Out of stock'),
       off && o.inStock ? h('span', { class: 'pill off', title: `${off}% below MRP ${rupees(o.mrp)}` }, `${off}% off`) : null,
       below ? h('span', { class: 'pill map', title: `${rupees(map - o.price)} below your benchmark ${rupees(map)}` }, `${rupees(map - o.price)} below ${rupees(map)}`) : null,
       o.inStock && o.inventory != null && o.inventory <= 10 ? h('span', { class: 'pill map' }, `Only ${o.inventory} left`) : null,

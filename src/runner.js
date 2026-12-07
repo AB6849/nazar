@@ -12,7 +12,8 @@ import { playChime } from './chime.js';
 import { telegramChanges } from './telegram.js';
 import { resolveInstamartVariant } from './resolvers.js';
 import { getSync, serverPush, relayFetcher } from './sync.js';
-import { perLocation, useLocation } from './locations.js';
+import { checkedPerLocation, switchesLocation, useLocation } from './locations.js';
+import { loadItems, saveItems, rememberItem, knownItem, myntraCheck } from './delivery.js';
 import { isTransient, unblock, nextPace, loadPacing, savePacing } from './heal.js';
 import { batchGroups, readBrand, agrees } from './batch.js';
 
@@ -89,7 +90,7 @@ export function buildJobs({ products, locations, settings }, platforms) {
       if (!platform || !listing?.pid) continue;
       if (enabled && !enabled.includes(platformKey)) continue;
       // Per-pincode apps run once per pincode (cookie-based ones fall back to the browser's address with no pincodes).
-      const locs = perLocation(platform) && (platform.locationMode === 'headers' || locations.length) ? locations : [sessionLoc];
+      const locs = checkedPerLocation(platform) && (platform.locationMode === 'headers' || locations.length) ? locations : [sessionLoc];
       for (const location of locs) jobs.push({ product, platformKey, listing, location });
     }
   }
@@ -141,6 +142,10 @@ export async function runJob(job, platform, opts = {}) {
   } else if (!res.ok && resolver && RESOLVE_ON.has(res.error) && listing.resolveFailedAt && !listing.resolvedFrom) {
     // Already tried to match this ID and failed: keep saying so instead of a vaguer error.
     res = { ...res, error: 'instamart_unresolved' };
+  }
+  // A page that says where it delivers (Amazon's "Deliver to"): a reading for another pincode isn't this one's.
+  if (res.ok && platform.checkPincode && location.pincode && res.pageLocation && !String(res.pageLocation).includes(String(location.pincode))) {
+    res = { ...res, ok: false, error: 'wrong_location' };
   }
 
   return {
@@ -204,6 +209,9 @@ export async function runCycle(trigger = 'alarm') {
 
     const state = await getState();
     const { settings } = state;
+    const sessionLoc = sessionLocation(state.locations, settings);
+    // Myntra's delivery-check details per product (delivery.js), kept between checks.
+    const deliveryItems = await loadItems();
     const jobs = buildJobs(state, platforms);
     const total = jobs.length;
     const observations = [];
@@ -271,8 +279,8 @@ export async function runCycle(trigger = 'alarm') {
         let requests = 0;
         const pace = async () => { if (requests++ > 0) await gap(); };
         let cooled = false;
-        // Cookie-located apps (Zepto, Instamart): check one pincode at a time, switching the app's location between them.
-        const cookieMode = platform.locationMode === 'cookies';
+        // Apps whose location is switched (Zepto, Instamart, Amazon, Flipkart): check one pincode at a time.
+        const cookieMode = switchesLocation(platform);
         if (cookieMode) list.sort((a, b) => String(a.location.id).localeCompare(String(b.location.id)));
         let restore = null;
         let atLocation = null;
@@ -287,7 +295,7 @@ export async function runCycle(trigger = 'alarm') {
           atLocation = location;
           locationError = null;
           try {
-            restore = await useLocation(key, location);
+            restore = await useLocation(key, location, { platform, home: sessionLoc });
           } catch (e) {
             locationError = e.code || 'location_failed';
           }
@@ -297,7 +305,7 @@ export async function runCycle(trigger = 'alarm') {
           await goTo(job.location);
           const obs = locationError
             ? { ...skippedObs(job, locationError), error: locationError, skippedBecause: undefined }
-            : await runJob(job, platform, { onNote: (n) => setNote(key, n) });
+            : await runJob(job, platform, { onNote: (n) => setNote(key, n), ...(platform.delivery ? { onText: (t) => rememberItem(deliveryItems, job.listing.pid, jobVars(job, platform).size, t) } : {}) });
           if (obs.error === 'http_429') rateLimited = true;
           obs.runId = runId;
           return obs;
@@ -332,12 +340,15 @@ export async function runCycle(trigger = 'alarm') {
           if (platform.batch && settings.brandPages !== false) {
             setNote(key, 'Reading brand pages…');
             const info = { wanted: 0, found: 0, pages: 0, audited: 0, used: false, error: null, mismatch: null };
-            const fromList = new Map();
             const batchPlatform = { ...platform, request: platform.batch.request };
+            // Each brand at each pincode: read its pages (at that pincode), then check a couple of the products
+            // it found on their own pages; if they disagree, that brand at that pincode is checked product by product.
             for (const g of batchGroups(list, platform).values()) {
               const pids = g.idx.map((i) => list[i].listing.pid);
               const hk = `${key}|${g.brand.toLowerCase()}|${g.location.id}`;
               info.wanted += pids.length;
+              await goTo(g.location);
+              if (locationError) continue;
               await pace();
               const r = await readBrand({
                 platform, brand: g.brand, location: g.location, pids, hint: batchHints[hk], pace,
@@ -347,22 +358,23 @@ export async function runCycle(trigger = 'alarm') {
               if (r.error) info.error = r.error;
               if (r.error === 'http_429') rateLimited = true;
               if (r.hint) nextHints[hk] = r.hint;
+              const fromList = new Map();
               for (const i of g.idx) { const it = r.found.get(list[i].listing.pid); if (it) fromList.set(i, it); }
-            }
-            info.found = fromList.size;
-            const sample = [...fromList.keys()].sort(() => Math.random() - 0.5).slice(0, platform.batch.audit ?? 2);
-            for (const i of sample) {
-              await pace();
-              const obs = await check(list[i]);
-              await record(i, obs);
-              done.add(i);
-              if (obs.ok) info.audited++;
-              if (!agrees(obs, fromList.get(i))) {
-                const it = fromList.get(i);
-                info.mismatch = { pid: list[i].listing.pid, page: [obs.price, obs.mrp, obs.inStock], list: [it.price, it.mrp, it.inStock] };
+              info.found += fromList.size;
+              const sample = [...fromList.keys()].sort(() => Math.random() - 0.5).slice(0, platform.batch.audit ?? 2);
+              let mismatch = null;
+              for (const i of sample) {
+                await pace();
+                const obs = await check(list[i]);
+                await record(i, obs);
+                done.add(i);
+                if (obs.ok) info.audited++;
+                if (!agrees(obs, fromList.get(i))) {
+                  const it = fromList.get(i);
+                  mismatch = { pid: list[i].listing.pid, page: [obs.price, obs.mrp, obs.inStock], list: [it.price, it.mrp, it.inStock] };
+                }
               }
-            }
-            if (!info.mismatch) {
+              if (mismatch) { info.mismatch = mismatch; continue; }
               info.used = true;
               for (const [i, it] of fromList) if (!done.has(i)) { await record(i, { ...listObservation(list[i], it), runId }); done.add(i); }
             }
@@ -426,6 +438,60 @@ export async function runCycle(trigger = 'alarm') {
             }
             setNote(key, null);
           }
+
+          // Same price everywhere, delivery by pincode (Myntra): one delivery check per pincode for every product.
+          if (platform.delivery && !checkedPerLocation(platform)) {
+            const pincodes = state.locations.filter((l) => l.pincode);
+            const all = list.map((job, i) => ({ job, i, obs: results[i] })).filter((r) => r.obs);
+            const readings = all.filter((r) => r.obs.ok);
+            // A product that couldn't be read says so at every pincode.
+            for (const r of all) {
+              if (r.obs.ok) continue;
+              for (const loc of pincodes) {
+                if (loc.id === r.obs.locationId) continue;
+                const obs = { ...r.obs, key: seriesKey(r.job.product.id, key, loc.id), locationId: loc.id, locationName: loc.name };
+                observations.push(obs);
+                await recordLatest(obs);
+              }
+            }
+            if (pincodes.length && readings.length) {
+              setNote(key, 'Checking delivery by pincode…');
+              const itemOf = new Map();
+              for (const r of readings) {
+                const size = jobVars(r.job, platform).size;
+                let item = knownItem(deliveryItems, r.job.listing.pid, size);
+                if (!item) {
+                  // Answered by a brand page and never read on its own page: read it once for its delivery details.
+                  await pace();
+                  lastStart = Date.now();
+                  await fetchListing(platform, jobVars(r.job, platform), { rawText: true, onText: (t) => rememberItem(deliveryItems, r.job.listing.pid, size, t) });
+                  item = knownItem(deliveryItems, r.job.listing.pid, size);
+                }
+                if (item) itemOf.set(r.i, item);
+              }
+              const items = [...new Map([...itemOf.values()].map((it) => [it.skuId, it])).values()];
+              apps[key].total += readings.length * pincodes.filter((l) => l.id !== sessionLoc.id).length;
+              for (const loc of pincodes) {
+                await pace();
+                lastStart = Date.now();
+                const answer = items.length ? await myntraCheck(platform, loc.pincode, items, { pace }) : { error: 'delivery_check_failed' };
+                for (const r of readings) {
+                  const delivers = answer instanceof Map ? answer.get(itemOf.get(r.i)?.skuId) : undefined;
+                  const here = loc.id === r.obs.locationId;
+                  const base = { ...r.obs, ts: Date.now(), key: seriesKey(r.job.product.id, key, loc.id), locationId: loc.id, locationName: loc.name };
+                  let obs;
+                  if (delivers === false) obs = { ...base, inStock: false, serviceability: 'not_deliverable' };
+                  else if (delivers === true) obs = { ...base, serviceability: 'deliverable' };
+                  else if (here) continue; // no answer: this pincode's own reading stands
+                  else obs = { ...base, ok: false, price: null, mrp: null, inStock: null, error: answer.error || 'delivery_check_failed' };
+                  if (here) await record(r.i, obs);
+                  else { observations.push(obs); apps[key].done++; await recordLatest(obs); }
+                }
+                await pushProgress();
+              }
+              setNote(key, null);
+            }
+          }
         } finally {
           if (restore) await restore();
         }
@@ -437,6 +503,7 @@ export async function runCycle(trigger = 'alarm') {
     );
     await savePacing(nextPacing);
     await chrome.storage.local.set({ batchHints: nextHints });
+    await saveItems(deliveryItems);
 
     await persistListingUpdates(observations);
     for (const o of observations) delete o.listingUpdate;

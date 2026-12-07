@@ -4,11 +4,94 @@
 // Zepto and Instamart read the delivery spot from cookies (locationMode "cookies"): before
 // checking a pincode we write that app's location cookies for it, and afterwards put the
 // browser's own cookies back, so shopping on this browser isn't affected.
+// Amazon and Flipkart keep the delivery pincode on their own servers, per browser session
+// (locationMode "switch"): before checking a pincode we tell the site to deliver there, the way
+// its own "change pincode" box does, and afterwards set it back.
+// Myntra prices are the same everywhere; only delivery differs, which delivery.js checks.
 
-/** True when the app is checked once per pincode (rather than once, at the browser's address). */
-export const perLocation = (platform) => platform?.locationMode === 'headers' || platform?.locationMode === 'cookies';
+/** True when the app is checked one pincode at a time, switching the app's location in between. */
+export const switchesLocation = (platform) => platform?.locationMode === 'cookies' || platform?.locationMode === 'switch';
+
+/** True when the app is asked once per pincode (rather than once, at the browser's address). */
+export const checkedPerLocation = (platform) => platform?.locationMode === 'headers' || switchesLocation(platform);
+
+/** True when the app has a reading per pincode: asked per pincode, or read once with delivery checked per pincode (Myntra). */
+export const perLocation = (platform) => checkedPerLocation(platform) || !!platform?.delivery;
 
 import { warmUp } from './session.js';
+import { fetchListing } from './engine/fetcher.js';
+
+const locErr = (code) => Object.assign(new Error(code), { code });
+
+// Pages fetched with the browser's own login for that site.
+async function sitePage(url, init = {}) {
+  const res = await fetch(url, { credentials: 'include', cache: 'no-store', signal: AbortSignal.timeout(20000), ...init });
+  if (res.status === 401 || res.status === 403) throw locErr('blocked_or_logged_out');
+  if (!res.ok) throw locErr(`http_${res.status}`);
+  return res.text();
+}
+
+const unescapeHtml = (s) => s.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+
+/** Amazon's home page -> what its "Deliver to" box needs: the modal's address and token, and the current pincode. */
+export function amazonGlow(html) {
+  if (/validateCaptcha|api-services-support@amazon/.test(html)) throw locErr('blocked_or_logged_out');
+  const attr = html.match(/id="nav-global-location-data-modal-action"[^>]*data-a-modal="([^"]+)"/) || html.match(/data-a-modal="([^"]+)"[^>]*id="nav-global-location-data-modal-action"/);
+  let modal = null;
+  try { modal = attr && JSON.parse(unescapeHtml(attr[1])); } catch { modal = null; }
+  const token = modal?.ajaxHeaders?.['anti-csrftoken-a2z'];
+  if (!modal?.url || !token) throw locErr('location_failed');
+  const here = html.match(/id="glow-ingress-line2"[^>]*>([^<]*)</)?.[1].match(/\b(\d{6})\b/)?.[1] || null;
+  return { modalUrl: new URL(unescapeHtml(modal.url), 'https://www.amazon.in').href, token, pincode: here };
+}
+
+/** The "choose your location" box -> the token its pincode form sends. */
+export function amazonCsrf(html) {
+  const m = html.match(/CSRF_TOKEN\s*["']?\s*:\s*["']([^"']+)["']/);
+  if (!m) throw locErr('location_failed');
+  return m[1];
+}
+
+// Each app whose pincode lives on the site's servers: `apply(location)` points it there and returns a
+// function that sets it back.
+const SWITCHERS = {
+  // The same calls Amazon's own "Deliver to" box makes: open the box (for its token), send the pincode.
+  amazon: {
+    async apply(location) {
+      const glow = amazonGlow(await sitePage('https://www.amazon.in/'));
+      const csrf = amazonCsrf(await sitePage(glow.modalUrl, { headers: { 'anti-csrftoken-a2z': glow.token, 'x-requested-with': 'XMLHttpRequest' } }));
+      const change = async (zipCode) => {
+        const text = await sitePage('https://www.amazon.in/portal-migration/hz/glow/address-change?actionSource=glow', {
+          method: 'POST',
+          headers: { 'anti-csrftoken-a2z': csrf, 'content-type': 'application/json', 'x-requested-with': 'XMLHttpRequest' },
+          body: JSON.stringify({ locationType: 'LOCATION_INPUT', zipCode, deviceType: 'web', storeContext: 'generic', pageType: 'Gateway', actionSource: 'glow' }),
+        });
+        let j = null;
+        try { j = JSON.parse(text); } catch { /* not JSON */ }
+        if (!j || !(Number(j.isValidAddress) === 1 || j.isValidAddress === true)) throw locErr(j ? 'not_serviceable' : 'location_failed');
+      };
+      if (glow.pincode !== String(location.pincode)) await change(String(location.pincode));
+      return async () => {
+        if (glow.pincode && glow.pincode !== String(location.pincode)) await change(glow.pincode).catch(() => {});
+      };
+    },
+  },
+  // Flipkart saves the pincode a request carries and answers that request for the one saved before
+  // it, so a small request (the home page) saves the pincode, and the product pages after it are for there.
+  flipkart: {
+    async apply(location, { platform, home }) {
+      const save = async (pincode) => {
+        const req = { ...platform.request, body: { ...platform.request.body, pageUri: '/', locationContext: { pincode: String(pincode) } } };
+        const res = await fetchListing({ ...platform, request: req }, {}, { rawText: true });
+        if (!res.ok) throw locErr(res.error || 'location_failed');
+      };
+      await save(location.pincode);
+      return async () => {
+        if (home?.pincode && String(home.pincode) !== String(location.pincode)) await save(home.pincode).catch(() => {});
+      };
+    },
+  },
+};
 
 const YEAR_S = 365 * 24 * 3600;
 const enc = (o) => encodeURIComponent(JSON.stringify(o));
@@ -83,9 +166,12 @@ async function writeCookie(spec, value, original) {
 
 /**
  * Point an app at a pincode for the checks that follow. Returns a function that puts the
- * browser's own cookies back. Throws { code: 'not_serviceable' } if the app doesn't deliver there.
+ * browser's own location back. Throws { code: 'not_serviceable' } if the app doesn't deliver there.
+ * `ctx` = { platform, home }: the app's spec, and the location the browser's own address matches.
  */
-export async function useLocation(platformKey, location) {
+export async function useLocation(platformKey, location, ctx = {}) {
+  const switcher = SWITCHERS[platformKey];
+  if (switcher) return location?.pincode ? switcher.apply(location, ctx) : async () => {};
   const setter = SETTERS[platformKey];
   if (!setter || location?.latitude == null || location?.longitude == null || !chrome.cookies) return async () => {};
   const originals = new Map();

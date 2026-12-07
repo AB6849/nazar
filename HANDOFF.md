@@ -171,7 +171,12 @@ Inside Chrome, `chrome.storage.local` holds the `sync` object (`mode`, `url`, `c
 - **Per-pincode checks:**
   - Blinkit and JioMart pass latitude/longitude in headers;
   - Zepto and Instamart get their location cookies written per pincode, then restored (`src/locations.js`). Zepto's dark store comes from its serviceability API.
-  - Every other app (Amazon, Flipkart, Myntra, Flipkart Minutes, Amazon Now, BigBasket, DMart) prices at the delivery address saved in this laptop's Chrome.
+  - Amazon and Flipkart (1.6.18, `locationMode: "switch"`) keep the pincode on their own servers per browser session. Before each pincode's checks Nazar tells the site to deliver there, then sets it back (`SWITCHERS` in `src/locations.js`).
+    - Flipkart: a request's `locationContext.pincode` is saved, but **the answer is for the pincode saved before it**. So one small request (pageUri `/`) saves the pincode, and the product and search pages after it are for there. Its search pages follow the saved pincode, so brand pages are read per pincode, and audited per brand per pincode.
+    - Flipkart sessions belong to one numbered API server (`1.rome…`, `2.rome…`). The wrong one answers 406 "DC Change" with the right number; the fetcher switches (`romeServers`). This was likely behind earlier `http_406` skips.
+    - Amazon: the same calls its "Deliver to" box makes. The home page gives the box's token, the box gives the form's `CSRF_TOKEN`, then `address-change` gets the pincode. Afterwards it's set back to the pincode the home page showed. `checkPincode` rejects any product page whose "Deliver to" line names another pincode (`wrong_location`). **Not yet checked against live Amazon** (the Chrome extension tools can't open amazon.in, and plain HTTP gets a captcha): watch the first checks on this laptop.
+  - Myntra (1.6.18, `delivery` in `platforms.json`): price, MRP and stock are the same at every pincode (checked live), so each product is read once. Then one delivery check per pincode (`/gateway/v3/serviceability/check`, the site's own pincode box) covers all products. A product Myntra won't ship to reads as out of stock there, with `serviceability: "not_deliverable"` ("No delivery here" on the site). The check needs each size's SKU, seller and warehouses, kept from product-page reads in `deliveryItems` (`src/delivery.js`).
+  - Flipkart Minutes, Amazon Now, BigBasket and DMart still price at the delivery address saved in this laptop's Chrome.
 - **Strict price parsing and alert guards:**
   - numbers must be bare or carry a currency mark;
   - a wild jump (a drop to under 30%, a rise past 3×, or below 10% of MRP) must repeat before it's accepted, and is never accepted while out of stock;
@@ -236,7 +241,7 @@ Inside Chrome, `chrome.storage.local` holds the `sync` object (`mode`, `url`, `c
 3. **Confirm this laptop is on 1.6.8.** Check `chrome://extensions` and `C:\Nazar-kit\update.log`. Then check that Amazon MRPs are no longer equal to the price: hover a price and look for `class="…basisPrice"` as the MRP rule.
 4. **Price mismatches vs what people see.** Amazon, Flipkart, Myntra, Flipkart Minutes, Amazon Now, BigBasket and DMart price at **this Chrome's** saved address and login. The owner's Mac was set to Gurgaon 122503, while the tracked pincode is 560102. That explained ₹263 vs ₹297 on Amazon.
    - Make sure this Chrome is signed in and set to 560102 on each.
-   - **Next feature:** per-pincode support for these apps, like `src/locations.js` does for Zepto and Instamart.
+   - ~~Per-pincode support for Amazon, Flipkart and Myntra~~ Done in 1.6.18 (see section 5). Amazon's switch isn't verified live yet: after the first check on 1.6.18, look for `location_failed` or `wrong_location` on Amazon at 400050 / 122002. Still at the browser's address: Flipkart Minutes, Amazon Now, BigBasket, DMart.
 5. **No password reset on the website.** There's no email provider. Options: an admin-driven reset (an admin generates a one-time reset link, like invites), or adding an email service.
 6. **No alerts on the website.** Next: Web Push (VAPID keys as Worker secrets, a service worker in `web/`, subscriptions in D1, sent from the relay when `/v1/push` brings new events). Email or WhatsApp are alternatives.
 7. **Team code rotation.** Add a relay endpoint (admin-only) that issues a new code and updates the hash. Devices then need the new code: this laptop's extension, `C:\Nazar-kit\update-config.json`, and the Mac.

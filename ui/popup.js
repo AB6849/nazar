@@ -103,7 +103,7 @@ function staleNote(o) {
 }
 
 const SHORT_NAMES = { shopify: 'Website', flipkartMinutes: 'FK Minutes', amazonNow: 'Amzn Now', bigbasket: 'BigBasket', dmart: 'DMart' };
-const ERROR_SHORT = { skipped_after_failures: 'Skipped', instamart_unresolved: 'Not found', blocked_or_logged_out: 'Blocked', needs_site_access: 'Allow access', root_not_found: 'Not listed', no_location: 'Need pincode', not_serviceable: 'No delivery' };
+const ERROR_SHORT = { skipped_after_failures: 'Skipped', instamart_unresolved: 'Not found', blocked_or_logged_out: 'Blocked', needs_site_access: 'Allow access', root_not_found: 'Not listed', no_location: 'Need pincode', not_serviceable: 'No delivery', wrong_location: 'Wrong pin', location_failed: 'Pin not set', delivery_check_failed: 'Not checked' };
 
 const ERROR_LABELS = {
   no_location: 'Needs a pincode',
@@ -155,7 +155,7 @@ function cell(product, platformKey, locId, sessionLocId, latest) {
       change.fromPrice != null && !compact ? h('span', { class: 'was' }, 'was ', h('s', {}, rupees(change.fromPrice)), '') : null) : null,
     h('div', { class: 'meta' },
       o.varies ? (compact ? h('span', { class: 'pill varies', title: variesNote(o.varies, platform.label).title }, 'Varies') : variesNote(o.varies, platform.label)) : null,
-      o.varies || o.inStock || change?.stock === 'out' ? null : h('span', { class: 'pill oos' }, compact ? 'OOS' : 'Out of stock'),
+      o.varies || o.inStock || change?.stock === 'out' ? null : h('span', { class: 'pill oos' }, o.serviceability === 'not_deliverable' ? (compact ? 'No del.' : 'No delivery') : compact ? 'OOS' : 'Out of stock'),
       off && o.inStock ? h('span', { class: 'pill off', title: `${off}% below MRP ${rupees(o.mrp)}` }, compact ? `−${off}%` : `${off}% off`) : null,
       belowMap ? h('span', { class: 'pill map', title: `${rupees(Number(product.map) - o.price)} below your benchmark ${rupees(product.map)}` }, compact ? `${rupees(Number(product.map) - o.price)} below` : `${rupees(Number(product.map) - o.price)} below ${rupees(product.map)}`) : null,
       o.inStock && o.inventory != null && o.inventory <= 10 ? h('span', { class: 'pill map', title: 'Units left, as reported by the app' }, compact ? `${o.inventory} left` : `Only ${o.inventory} left`) : null,
