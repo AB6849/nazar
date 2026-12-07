@@ -265,7 +265,10 @@ export async function runCycle(trigger = 'alarm') {
       Object.entries(byPlatform).map(async ([key, list]) => {
         const platform = platforms[key];
         const max = settings.maxConsecutiveFailures;
-        const extraMs = pacing[key] || 0;
+        // A shop with a fixed safe rate (`minSpacingMs`, Zepto) isn't slowed further: its extra spacing
+        // grew after every recovered block and stretched Zepto to 37 minutes a check (1.6.17-1.6.19).
+        const fixedRate = !!platform.minSpacingMs;
+        const extraMs = fixedRate ? 0 : pacing[key] || 0;
         // Space requests to one shop: the usual short gap; on a scheduled check, the shop's share of the
         // spreading window; and never closer than the shop's `minSpacingMs` (Zepto blocks an address
         // that asks about 100 times in 5 minutes). Counted from the start of the last request.
@@ -413,7 +416,7 @@ export async function runCycle(trigger = 'alarm') {
               setNote(key, null);
               for (const j of streak) { await gap(); await record(j, await check(list[j])); }
               streak = streak.filter((j) => !results[j].ok);
-              if (streak.length < max) { rateLimited = true; continue; }
+              if (streak.length < max) { if (!fixedRate) rateLimited = true; continue; }
             }
             // Mark the rest as skipped so they show a reason instead of waiting forever.
             for (let j = i + 1; j < list.length; j++) if (!done.has(j)) await record(j, { ...skippedObs(list[j], results[i].error), runId });
@@ -498,7 +501,7 @@ export async function runCycle(trigger = 'alarm') {
 
         const skipped = results.filter((r) => r.error === 'skipped_after_failures');
         if (skipped.length) skippedPlatforms[key] = { reason: skipped[0].skippedBecause, skipped: skipped.length };
-        nextPacing[key] = nextPace(extraMs, rateLimited);
+        nextPacing[key] = fixedRate ? 0 : nextPace(extraMs, rateLimited);
       })
     );
     await savePacing(nextPacing);
