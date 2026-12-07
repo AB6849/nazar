@@ -23,12 +23,22 @@ import { fetchListing } from './engine/fetcher.js';
 
 const locErr = (code) => Object.assign(new Error(code), { code });
 
-// Pages fetched with the browser's own login for that site.
+// Pages fetched with the browser's own login for that site. A bot check (AWS WAF: Amazon's home page
+// answers 202 with a challenge page until its own page has run and renewed the token, which lasts only
+// minutes) is passed the way product checks pass it: load the site once in a tab, then ask again.
+// Reading the challenge page as the site's page is what made every Amazon pincode switch fail (1.6.18).
+export const WARM_GAP_MS = 60 * 1000;
 async function sitePage(url, init = {}) {
-  const res = await fetch(url, { credentials: 'include', cache: 'no-store', signal: AbortSignal.timeout(20000), ...init });
-  if (res.status === 401 || res.status === 403) throw locErr('blocked_or_logged_out');
-  if (!res.ok) throw locErr(`http_${res.status}`);
-  return res.text();
+  for (let attempt = 0; ; attempt++) {
+    const res = await fetch(url, { credentials: 'include', cache: 'no-store', signal: AbortSignal.timeout(20000), ...init });
+    if (res.headers?.get?.('x-amzn-waf-action') === 'challenge') {
+      if (attempt === 0 && (await warmUp(`${new URL(url).origin}/`, { gapMs: WARM_GAP_MS }))) continue;
+      throw locErr('blocked_or_logged_out');
+    }
+    if (res.status === 401 || res.status === 403) throw locErr('blocked_or_logged_out');
+    if (!res.ok) throw locErr(`http_${res.status}`);
+    return res.text();
+  }
 }
 
 const unescapeHtml = (s) => s.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');

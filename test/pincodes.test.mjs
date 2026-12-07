@@ -67,12 +67,14 @@ function flipkart(url, init) {
 }
 
 // ---- fake Amazon ----
-const amz = { zip: '560102', calls: [], acceptZip: true, refuse: new Set() };
+const amz = { zip: '560102', calls: [], acceptZip: true, refuse: new Set(), challenged: false };
 const amazonHome = () => `<html><span id="nav-global-location-data-modal-action" class="a-declarative" data-a-modal="{&quot;width&quot;:375,&quot;url&quot;:&quot;/portal-migration/hz/glow/get-rendered-address-selections?deviceType=desktop&amp;pageType=Gateway&amp;storeContext=NoStoreName&amp;actionSource=desktop-modal&quot;,&quot;ajaxHeaders&quot;:{&quot;anti-csrftoken-a2z&quot;:&quot;MODALTOKEN&quot;}}"></span>
 <span id="glow-ingress-line2" class="nav-line-2">Bengaluru ${amz.zip}&zwnj;</span></html>`;
 function amazon(url, init = {}) {
   const u = new URL(url);
   amz.calls.push(`${init.method || 'GET'} ${u.pathname}`);
+  // The bot check (AWS WAF) answers every page with a challenge until the site has loaded in a tab.
+  if (amz.challenged) return new Response('<script>window.awsWafCookieDomainList = [];</script>', { status: 202, headers: { 'x-amzn-waf-action': 'challenge' } });
   if (u.pathname === '/') return new Response(amazonHome());
   if (u.pathname.endsWith('get-rendered-address-selections')) {
     if (init.headers?.['anti-csrftoken-a2z'] !== 'MODALTOKEN') return new Response('no', { status: 400 });
@@ -186,6 +188,35 @@ test("Amazon: reads both tokens from its own pages, sends the pincode, then puts
   amz.acceptZip = false;
   await assert.rejects(useLocation('amazon', PB, { platform: real.amazon, home: BLR }), { code: 'not_serviceable' });
   amz.acceptZip = true;
+});
+
+test('Amazon: a bot-check challenge on the home page loads the site once, then switches (it failed every pincode in 1.6.18)', { timeout: 30000 }, async () => {
+  const real = JSON.parse(fs.readFileSync(new URL('../src/platforms.json', import.meta.url), 'utf8')).platforms;
+  const tabs = chrome.tabs;
+  const listeners = new Set();
+  const opened = [];
+  chrome.tabs = {
+    onUpdated: { addListener: (f) => listeners.add(f), removeListener: (f) => listeners.delete(f) },
+    create: async ({ url }) => { opened.push(url); amz.challenged = false; setTimeout(() => listeners.forEach((f) => f(7, { status: 'complete' })), 0); return { id: 7 }; },
+    remove: async () => {},
+  };
+  try {
+    amz.zip = '560102';
+    amz.challenged = true;
+    const restore = await useLocation('amazon', MUM, { platform: real.amazon, home: BLR });
+    assert.deepEqual(opened, ['https://www.amazon.in/']);
+    assert.equal(amz.zip, '400050');
+    await restore();
+    assert.equal(amz.zip, '560102');
+
+    // Still challenged right after a warm-up: a temporary block, not "location failed".
+    amz.challenged = true;
+    chrome.tabs.create = async () => ({ id: 8 }); // the tab never passes the check
+    await assert.rejects(useLocation('amazon', MUM, { platform: real.amazon, home: BLR }), { code: 'blocked_or_logged_out' });
+  } finally {
+    amz.challenged = false;
+    chrome.tabs = tabs;
+  }
 });
 
 test('Myntra: the delivery check needs the size, seller and warehouses; only a home delivery counts', () => {

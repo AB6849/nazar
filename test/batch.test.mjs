@@ -41,7 +41,7 @@ test('a product on no page is remembered, and not waited for until the next full
   const now = 1_000_000_000;
   const r = await readBrand({ platform, brand: 'Mamaearth', location: loc, pids: ['A', 'Z'], fetchPage: s.fetchPage, pace: async () => {}, now });
   assert.deepEqual(s.asked, [1, 2, 3]); // read to the end (page 3 was empty)
-  assert.deepEqual(r.hint, { missing: ['Z'], scannedAt: now });
+  assert.deepEqual(r.hint, { missing: ['Z'], scannedAt: now, sig: '|0' });
   s = shop(pages);
   await readBrand({ platform, brand: 'Mamaearth', location: loc, pids: ['A', 'Z'], hint: r.hint, fetchPage: s.fetchPage, pace: async () => {}, now: now + 1000 });
   assert.deepEqual(s.asked, [1]);
@@ -50,11 +50,32 @@ test('a product on no page is remembered, and not waited for until the next full
   assert.deepEqual(s.asked, [1, 2, 3]);
 });
 
-test('a shop that ignores the page number (repeats page 1) is read once more, not forever', async () => {
+test('a shop that ignores the page number (repeats page 1) is read once more, not forever, and teaches nothing', async () => {
   const s = shop(Array(10).fill([card('A', 1, 2), card('B', 3, 4)]));
   const r = await readBrand({ platform, brand: 'Mamaearth', location: loc, pids: ['A', 'Z'], fetchPage: s.fetchPage, pace: async () => {} });
   assert.deepEqual(s.asked, [1, 2]);
   assert.ok(r.found.has('A'));
+  assert.equal(r.error, 'batch_pages_repeat');
+  assert.equal(r.hint, null); // Z isn't marked "on no page": it was never really looked for
+});
+
+test("Myntra's paging: page 2 asks from o=49, like its own site", async () => {
+  const myntra = { batch: { format: 'flipkartSearch', perPage: 2, maxPages: 3, offsetShift: -1, request: { url: 'x?o={{offset}}' } } };
+  const offsets = [];
+  await readBrand({ platform: myntra, brand: 'M', location: loc, pids: ['Z'], pace: async () => {},
+    fetchPage: async (vars) => { offsets.push(vars.offset); return { ok: true, text: fkPage([card(`a${vars.page}`, 1, 2), card(`b${vars.page}`, 1, 2)]) }; } });
+  assert.deepEqual(offsets, [0, 1, 3]);
+});
+
+test('what was learned about missing products is forgotten when the shop request changes', async () => {
+  const pages = [[card('A', 1, 2), card('B', 3, 4)]];
+  const now = 1_000_000_000;
+  let s = shop(pages);
+  const r = await readBrand({ platform, brand: 'M', location: loc, pids: ['A', 'Z'], fetchPage: s.fetchPage, pace: async () => {}, now });
+  const changed = { batch: { ...platform.batch, request: { url: 'new' } } };
+  s = shop(pages);
+  await readBrand({ platform: changed, brand: 'M', location: loc, pids: ['A', 'Z'], hint: r.hint, fetchPage: s.fetchPage, pace: async () => {}, now: now + 1000 });
+  assert.deepEqual(s.asked, [1, 2]); // looked for Z again
 });
 
 test('a failed page stops reading and keeps what was found', async () => {

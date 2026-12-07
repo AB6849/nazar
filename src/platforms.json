@@ -875,10 +875,11 @@
         "format": "myntraSearch",
         "query": "slug",
         "perPage": 50,
+        "offsetShift": -1,
         "maxPages": 15,
         "audit": 2,
         "request": {
-          "url": "https://www.myntra.com/gateway/v4/search/{{query}}?rows=50&o={{offset}}&plaEnabled=false&xdEnabled=false&isFacet=true&p={{page}}",
+          "url": "https://www.myntra.com/gateway/v4/search/{{query}}?rows=50&o={{offset}}&plaEnabled=true&xdEnabled=false&isFacet=true&p={{page}}",
           "method": "GET",
           "headers": {
             "accept": "application/json",

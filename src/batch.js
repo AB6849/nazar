@@ -113,7 +113,9 @@ export async function readBrand({ platform, brand, location, pids, hint, fetchPa
   const extract = EXTRACTORS[b.format];
   const perPage = b.perPage || 40;
   const maxPages = b.maxPages || 15;
-  const fresh = hint && now - (hint.scannedAt || 0) < FULL_SCAN_EVERY_MS;
+  // What was learned only holds for the request it was learned with (Myntra's paging was wrong in 1.6.16-18).
+  const sig = `${b.request?.url || ''}|${b.offsetShift || 0}`;
+  const fresh = hint && hint.sig === sig && now - (hint.scannedAt || 0) < FULL_SCAN_EVERY_MS;
   const skip = new Set(fresh ? hint.missing || [] : []);
   const want = new Set(pids.filter((p) => !skip.has(p)));
   const all = new Set(pids);
@@ -129,7 +131,7 @@ export async function readBrand({ platform, brand, location, pids, hint, fetchPa
     const vars = {
       query: (QUERY[b.query] || QUERY.words)(brand),
       page,
-      offset: (page - 1) * perPage,
+      offset: Math.max(0, (page - 1) * perPage + (b.offsetShift || 0)), // Myntra's own site asks o=49 for page 2
       latitude: location.latitude,
       longitude: location.longitude,
       pincode: location.pincode,
@@ -149,13 +151,16 @@ export async function readBrand({ platform, brand, location, pids, hint, fetchPa
       if (it.price == null && it.inStock) continue; // a card without a price: let the product page say
       found.set(it.pid, it);
     }
-    if (!items.length || items.length < Math.min(perPage, 20) / 2 || !fresh) { complete = true; break; }
+    // A full page of nothing new means the shop ignored the page number: that's not the end of the
+    // results, so nothing is learned about missing products (they'd be skipped for hours otherwise).
+    if (items.length && !fresh) { error = 'batch_pages_repeat'; break; }
+    if (!items.length || items.length < Math.min(perPage, 20) / 2) { complete = true; break; }
     if (page === maxPages) complete = true;
   }
 
   // After reading to the end, remember what wasn't there; otherwise keep the old list.
   const missing = pids.filter((p) => !found.has(p));
-  const nextHint = complete && !error ? { missing, scannedAt: now } : hint || null;
+  const nextHint = complete && !error ? { missing, scannedAt: now, sig } : hint || null;
   return { found, pages, error, hint: nextHint };
 }
 
