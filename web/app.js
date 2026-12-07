@@ -229,12 +229,23 @@ function drawStatus() {
   const t = rs.lastTotals;
   const offline = !state.serverSeenAt || Date.now() - state.serverSeenAt > 30 * 60000;
   const asked = Date.now() - askedAt < 30000;
+  // The checker reports a check when it finishes, so: prices are as old as the check's end, not its
+  // start, and once the next check is due without a new report, one is running now.
+  const finishedAt = rs.lastRunAt ? rs.lastRunAt + (rs.lastRunMs || 0) : 0;
+  const running = !offline && rs.nextRunAt && Date.now() > rs.nextRunAt + 60000;
+  const startedAt = running ? Math.max(rs.nextRunAt, finishedAt) : 0;
+  const took = rs.lastRunMs ? Math.round(rs.lastRunMs / 60000) : null;
+  const totals = t ? ` · ${t.ok} ok${t.failed ? ` · ${t.failed} failed` : ''}${t.events ? ` · ${t.events} changes` : ''}` : '';
   $('#status').replaceChildren(
     offline
-      ? h('span', { class: 'offline', title: 'The laptop that checks prices has not been in touch. Check it is on, plugged in and online.' }, h('b', {}, 'Checking laptop offline'), state.serverSeenAt ? ` since ${ago(state.serverSeenAt)}` : '')
-      : h('span', {}, 'Last checked ', h('b', {}, ago(rs.lastRunAt)), t ? ` · ${t.ok} ok${t.failed ? ` · ${t.failed} failed` : ''}${t.events ? ` · ${t.events} changes` : ''}` : ''),
+      ? h('span', { class: 'offline', title: 'The device that checks prices has not been in touch. Check it is on, charged and online.' }, h('b', {}, 'Checker offline'), state.serverSeenAt ? ` since ${ago(state.serverSeenAt)}` : '')
+      : running
+        ? h('span', {}, h('b', {}, 'Checking now'), ` · started ${ago(startedAt)} · prices below are from ${ago(finishedAt)}`)
+        : h('span', { title: rs.lastRunAt ? `Started ${new Date(rs.lastRunAt).toLocaleTimeString()}${took != null ? `, took ${took} min` : ''}` : '' }, 'Last checked ', h('b', {}, ago(finishedAt)), totals),
     h('span', { class: 'spacer' }),
-    asked ? h('span', {}, h('b', {}, 'Asked the laptop to check now.'), ' Prices update within a few minutes.') : h('span', {}, 'Next check ', h('b', {}, inMins(rs.nextRunAt))));
+    asked ? h('span', {}, h('b', {}, 'Asked the checker to check now.'), ' Prices update within a few minutes.')
+      : running ? h('span', {}, 'Prices update when it finishes')
+        : h('span', {}, 'Next check ', h('b', {}, inMins(rs.nextRunAt))));
   $('#run').disabled = asked;
   $('#run').textContent = asked ? 'Asked' : 'Run now';
 }
