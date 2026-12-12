@@ -97,6 +97,7 @@ export function productUrl(platform, listing) {
 
 export const ERROR_HINTS = {
   skipped_after_failures: 'Skipped in this run after several failures in a row on this app. It will try again on the next run.',
+  timed_out: "This app was still busy when the check hit its time limit, so this product wasn't checked this time. It will try again on the next run.",
   needs_site_access: "Chrome hasn't allowed the tracker to read this store's site yet. Open Settings → Products and click \"Allow access\".",
   instamart_unresolved: 'Instamart has no product page for this ID at your location. Either the product is not listed near you, or this is a product ID rather than the variant ID. Open the product in the Instamart app/site, copy its instamart.in/p/… link, and paste it in Edit.',
   no_location: 'This platform prices by lat/long. Add a location in Settings → Locations first.',

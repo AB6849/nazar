@@ -25,6 +25,11 @@ const RESOLVE_RETRY_MS = 6 * 60 * 60 * 1000;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // A live run refreshes its lock every 15s; one silent for 2 min died (e.g. Chrome stopped the worker).
 const LOCK_STALE_MS = 2 * 60 * 1000;
+// No check may run longer than this. A request that never answers used to hang a check forever while
+// its heartbeat kept the lock fresh, so every later check was turned away as "already running": the
+// phone checked nothing from 8 to 12 Dec 2026 while still syncing every minute. Now a shop still busy
+// at the limit is cut off (its unchecked products read "timed_out"), and the lock stops being renewed.
+export const maxRunMs = (settings) => Math.max(20, Number(settings?.intervalMinutes || 10) * 1.5) * 60000;
 const HEARTBEAT_MS = 15 * 1000;
 const DAY = 24 * 60 * 60 * 1000;
 // Scheduled checks spread each shop's requests over this share of the interval instead of firing
@@ -198,7 +203,9 @@ export async function runCycle(trigger = 'alarm') {
 
   const runId = `run_${Date.now()}`;
   const startedAt = Date.now();
+  let runLimitMs = 45 * 60000; // set from the interval once settings are read
   const heartbeat = setInterval(async () => {
+    if (Date.now() - startedAt > runLimitMs + 5 * 60000) return; // hung past the limit: let the lock go stale
     const { runProgress } = await chrome.storage.session.get('runProgress');
     await chrome.storage.session.set({ runLock: Date.now(), ...(runProgress ? { runProgress: { ...runProgress, at: Date.now() } } : {}) });
   }, HEARTBEAT_MS);
@@ -209,6 +216,9 @@ export async function runCycle(trigger = 'alarm') {
 
     const state = await getState();
     const { settings } = state;
+    runLimitMs = settings.runLimitMs ?? maxRunMs(settings); // (a setting only so tests needn't wait)
+    const timedOut = {};
+    const finishers = {}; // per shop: mark what it hasn't checked as timed out
     const sessionLoc = sessionLocation(state.locations, settings);
     // Myntra's delivery-check details per product (delivery.js), kept between checks.
     const deliveryItems = await loadItems();
@@ -262,7 +272,7 @@ export async function runCycle(trigger = 'alarm') {
     // site is opened once to unblock it and the failed products are checked again; at the end, anything
     // that failed for a temporary reason gets one more, slower try.
     await Promise.all(
-      Object.entries(byPlatform).map(async ([key, list]) => {
+      Object.entries(byPlatform).map(([key, list]) => { let limit; return Promise.race([(async () => {
         const platform = platforms[key];
         const max = settings.maxConsecutiveFailures;
         // A shop with a fixed safe rate (`minSpacingMs`, Zepto) isn't slowed further: its extra spacing
@@ -334,6 +344,15 @@ export async function runCycle(trigger = 'alarm') {
           results[i] = obs;
           await recordLatest(obs);
           await pushProgress();
+        };
+        let finished = false;
+        finishers[key] = async () => {
+          if (finished) return;
+          finished = true;
+          const left = list.map((_, i) => i).filter((i) => results[i] == null);
+          if (!left.length) return;
+          timedOut[key] = left.length;
+          for (const i of left) await record(i, { ...skippedObs(list[i], 'timed_out'), error: 'timed_out', skippedBecause: undefined, runId });
         };
 
         try {
@@ -502,7 +521,10 @@ export async function runCycle(trigger = 'alarm') {
         const skipped = results.filter((r) => r.error === 'skipped_after_failures');
         if (skipped.length) skippedPlatforms[key] = { reason: skipped[0].skippedBecause, skipped: skipped.length };
         nextPacing[key] = fixedRate ? 0 : nextPace(extraMs, rateLimited);
-      })
+      })(), new Promise((resolve) => { limit = setTimeout(resolve, Math.max(0, startedAt + runLimitMs - Date.now())); })]).then(async () => {
+        clearTimeout(limit);
+        if (finishers[key]) await finishers[key]();
+      }); })
     );
     await savePacing(nextPacing);
     await chrome.storage.local.set({ batchHints: nextHints });
@@ -540,6 +562,7 @@ export async function runCycle(trigger = 'alarm') {
         lastTotals: totals,
         skippedPlatforms,
         ...(Object.keys(batchInfo).length ? { brandPages: batchInfo } : {}),
+        ...(Object.keys(timedOut).length ? { timedOut } : {}),
         nextRunAt: nextAlarm?.scheduledTime ?? null,
       },
     });

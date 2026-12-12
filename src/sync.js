@@ -41,6 +41,7 @@ export async function api(sync, method, path, body) {
     method,
     headers: { Authorization: `Bearer ${sync.code}`, ...(body ? { 'Content-Type': 'application/json' } : {}) },
     body: body ? JSON.stringify(body) : undefined,
+    signal: AbortSignal.timeout(60000), // a stalled connection must not hang the minute sync or a check
   });
   let data = null;
   try { data = await res.json(); } catch { /* not JSON */ }
@@ -102,6 +103,7 @@ export async function createTeam({ url, setupKey, name }) {
     method: 'POST',
     headers: { Authorization: `Bearer ${setupKey}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ name }),
+    signal: AbortSignal.timeout(30000),
   });
   const data = await res.json().catch(() => null);
   if (!data?.ok) throw new Error(data?.error || `relay_http_${res.status}`);

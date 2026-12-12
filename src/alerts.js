@@ -178,6 +178,7 @@ export async function postWebhook(url, payload) {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(15000),
     });
     return { status: res.status };
   } catch (e) {

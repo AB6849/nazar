@@ -131,7 +131,7 @@ const SETTERS = {
     // Zepto prices from a dark store; ask Zepto which stores serve this spot.
     async build({ latitude, longitude }) {
       const ask = async () => {
-        const res = await fetch(`https://bff-gateway.zepto.com/serviceability-service/api/v1/serviceability?lat=${latitude}&long=${longitude}`, { credentials: 'include', cache: 'no-store' });
+        const res = await fetch(`https://bff-gateway.zepto.com/serviceability-service/api/v1/serviceability?lat=${latitude}&long=${longitude}`, { credentials: 'include', cache: 'no-store', signal: AbortSignal.timeout(20000) });
         return (await res.json().catch(() => null))?.data || null;
       };
       // Zepto's bot-check pass lasts only minutes. Someone shopping on Zepto keeps it fresh; a

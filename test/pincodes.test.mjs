@@ -306,3 +306,27 @@ test("Flipkart brand pages: read at each pincode; a pincode where they disagree 
   assert.equal(res.totals.ok, 9);
   assert.equal(fk.saved, '560102');
 });
+
+test('a shop whose request never answers is cut off at the time limit; the check still finishes and reports the rest', { timeout: 30000 }, async () => {
+  for (const k of Object.keys(store)) delete store[k];
+  for (const k of Object.keys(session)) delete session[k];
+  amz.zip = '560102'; fk.saved = '560102';
+  const real = globalThis.fetch;
+  // Amazon's pincode box stops answering (a stalled connection that ignores its own timeout).
+  globalThis.fetch = (url, init) => (String(url).includes('address-change') ? new Promise(() => {}) : real(url, init));
+  store.products = [{ id: 'p1', name: 'Soap', listings: { amazon: { pid: 'A000000001' }, flipkart: { pid: 'F1' } } }];
+  store.locations = [BLR, MUM];
+  store.settings = { sessionLocationId: 'blr', requestDelayMs: 0, jitterMs: 0, retryPauseMs: 0, notify: false, chime: false, retentionDays: 0, brandPages: false, enabledPlatforms: ['amazon', 'flipkart'], runLimitMs: 1500 };
+  try {
+    const started = Date.now();
+    const res = await runCycle('test');
+    assert.ok(Date.now() - started < 10000, 'finished at the limit, not never');
+    assert.equal(res.ok, true);
+    assert.equal(store.latest['p1|amazon|mum'].error, 'timed_out');
+    assert.equal(store.latest['p1|flipkart|mum'].price, 265, 'the other shop is reported');
+    assert.deepEqual(store.runState.timedOut, { amazon: 1 });
+    assert.equal(session.runLock, undefined, 'the next check is not turned away');
+  } finally {
+    globalThis.fetch = real;
+  }
+});

@@ -30,7 +30,7 @@ export async function refreshRemoteConfig({ force = false } = {}) {
     return { skipped: 'fresh' };
   }
   try {
-    const res = await fetch(url, { cache: 'no-store', ...(!settings?.configUrl && onTeam ? { headers: { Authorization: `Bearer ${sync.code}` } } : {}) });
+    const res = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(20000), ...(!settings?.configUrl && onTeam ? { headers: { Authorization: `Bearer ${sync.code}` } } : {}) });
     if (!res.ok) return { error: `http_${res.status}` };
     const data = await res.json();
     if (!data || typeof data.platforms !== 'object') return { error: 'missing_platforms_key' };
