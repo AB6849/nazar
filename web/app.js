@@ -232,19 +232,27 @@ function drawStatus() {
   // The checker reports a check when it finishes, so: prices are as old as the check's end, not its
   // start, and once the next check is due without a new report, one is running now.
   const finishedAt = rs.lastRunAt ? rs.lastRunAt + (rs.lastRunMs || 0) : 0;
-  const running = !offline && rs.nextRunAt && Date.now() > rs.nextRunAt + 60000;
+  // A check runs at most 1.5x the interval, so past that nothing is "running": checks have stopped
+  // finishing (8-12 Dec 2026 went unnoticed because this line still looked normal).
+  const intervalMs = Number(state.config?.teamSettings?.intervalMinutes || 30) * 60000;
+  const overdue = rs.nextRunAt ? Date.now() - rs.nextRunAt : 0;
+  const running = !offline && overdue > 60000 && overdue < intervalMs * 1.5;
+  const stalled = !offline && overdue >= intervalMs * 1.5;
   const startedAt = running ? Math.max(rs.nextRunAt, finishedAt) : 0;
+  const age = (ts) => (Date.now() - ts >= 86400000 ? `${Math.round((Date.now() - ts) / 86400000)} days ago` : ago(ts));
   const took = rs.lastRunMs ? Math.round(rs.lastRunMs / 60000) : null;
   const totals = t ? ` · ${t.ok} ok${t.failed ? ` · ${t.failed} failed` : ''}${t.events ? ` · ${t.events} changes` : ''}` : '';
   $('#status').replaceChildren(
     offline
       ? h('span', { class: 'offline', title: 'The device that checks prices has not been in touch. Check it is on, charged and online.' }, h('b', {}, 'Checker offline'), state.serverSeenAt ? ` since ${ago(state.serverSeenAt)}` : '')
+      : stalled
+        ? h('span', { class: 'offline', title: 'The checker is online but no check has finished since. Restarting it usually fixes this (nazar restart on the phone).' }, h('b', {}, 'No check has finished'), ` since ${age(finishedAt)} · prices below are from then`)
       : running
-        ? h('span', {}, h('b', {}, 'Checking now'), ` · started ${ago(startedAt)} · prices below are from ${ago(finishedAt)}`)
-        : h('span', { title: rs.lastRunAt ? `Started ${new Date(rs.lastRunAt).toLocaleTimeString()}${took != null ? `, took ${took} min` : ''}` : '' }, 'Last checked ', h('b', {}, ago(finishedAt)), totals),
+        ? h('span', {}, h('b', {}, 'Checking now'), ` · started ${age(startedAt)} · prices below are from ${age(finishedAt)}`)
+        : h('span', { title: rs.lastRunAt ? `Started ${new Date(rs.lastRunAt).toLocaleTimeString()}${took != null ? `, took ${took} min` : ''}` : '' }, 'Last checked ', h('b', {}, age(finishedAt)), totals),
     h('span', { class: 'spacer' }),
     asked ? h('span', {}, h('b', {}, 'Asked the checker to check now.'), ' Prices update within a few minutes.')
-      : running ? h('span', {}, 'Prices update when it finishes')
+      : running || stalled ? h('span', {}, stalled ? 'A new check starts after a restart' : 'Prices update when it finishes')
         : h('span', {}, 'Next check ', h('b', {}, inMins(rs.nextRunAt))));
   $('#run').disabled = asked;
   $('#run').textContent = asked ? 'Asked' : 'Run now';
