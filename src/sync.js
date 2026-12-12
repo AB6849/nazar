@@ -208,11 +208,31 @@ export async function serverPush() {
   return { pushed: rows.length, skipped: all.length - rows.length, events: events.length };
 }
 
+// A check in progress, as the team sees it: started, done of total, when the count last moved, and per
+// app. Sent with the minute poll, so the website shows live progress and a stuck check within minutes
+// (from 8 to 12 Dec 2026 a stuck check looked like nothing at all).
+async function runProgressNow() {
+  if (!chrome.storage?.session) return null;
+  const { runProgress } = await chrome.storage.session.get('runProgress');
+  return runProgress || null;
+}
+export function progressParam(p) {
+  if (!p?.total) return '';
+  const compact = {
+    s: p.startedAt || Number(String(p.runId || '').split('_')[1]) || null,
+    d: p.done,
+    t: p.total,
+    m: p.movedAt || p.at || null,
+    a: Object.fromEntries(Object.entries(p.apps || {}).map(([k, v]) => [k, [v.done, v.total]])),
+  };
+  return `&progress=${encodeURIComponent(JSON.stringify(compact))}`;
+}
+
 /** Every minute on the server: send edits, take viewers' edits, honour "Run now". */
 async function serverPoll({ runCycle }) {
   await pushConfigIfChanged();
   const sync = await getSync();
-  const pull = await api(sync, 'GET', `/v1/pull?role=server&config=${sync.configVersion ?? -1}`);
+  const pull = await api(sync, 'GET', `/v1/pull?role=server&config=${sync.configVersion ?? -1}${progressParam(await runProgressNow())}`);
   if (pull.config && pull.configVersion !== sync.configVersion) await applyRemoteConfig(pull.config, pull.configVersion);
   await serverPush();
   if (pull.runRequestedAt && pull.runRequestedAt > (sync.runRequestSeen || sync.connectedAt || 0)) {

@@ -241,7 +241,7 @@ export async function runCycle(trigger = 'alarm') {
 
     // Per-app progress for the UI: how many done, and what it's doing right now.
     const apps = Object.fromEntries(Object.entries(byPlatform).map(([k, l]) => [k, { done: 0, total: l.length, note: null }]));
-    const pushProgress = () => chrome.storage.session.set({ runProgress: { runId, done: observations.length, total, at: Date.now(), apps } });
+    const pushProgress = () => chrome.storage.session.set({ runProgress: { runId, startedAt, done: observations.length, total, at: Date.now(), movedAt: Date.now(), apps } });
     const setNote = (key, note) => { apps[key].note = note; pushProgress(); };
     const skippedObs = (job, reason) => ({
       ts: Date.now(),

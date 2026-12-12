@@ -202,6 +202,7 @@ Inside Chrome, `chrome.storage.local` holds the `sync` object (`mode`, `url`, `c
   - every request has a time limit (Zepto lookup, platform config, relay calls, webhook);
   - a check is limited to 1.5× the interval (45 min at 30): a shop still busy then is cut off, its unchecked products read `timed_out`, the rest is reported, and `runState.timedOut` names the shop;
   - the heartbeat stops renewing the lock 5 minutes past the limit, whatever is stuck.
+- **1.6.22: live progress.** While a check runs, the phone adds its progress to the minute poll (`progressParam` in `src/sync.js`: started, done of total, when the count last moved, per app). The relay keeps it as `run_state.progress` and clears it when the phone stops sending it. The phone's own `runState` push at the end of a check replaces it too. The website (`web/status.js`) shows "Checking now · 312 of 858", or in red "Check stuck at N of M" once the count hasn't moved for 10 minutes. With no progress and nothing finished for 1.5 intervals, it shows "No check has finished since …".
 - **Spread checks:** a scheduled check spaces each app's requests over half the interval (15 of 30 minutes, `SPREAD_SHARE` in `src/runner.js`), timed from the start of the last request, instead of firing them back to back. Shops see a steady trickle, not a burst. "Run now" isn't spread.
 
 **Dropped or deferred**

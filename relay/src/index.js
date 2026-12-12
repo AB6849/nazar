@@ -175,7 +175,19 @@ const routes = {
     const evSince = Number(url.searchParams.get('events')) || 0;
     const haveConfig = Number(url.searchParams.get('config'));
     const isServer = url.searchParams.get('role') === 'server';
-    if (isServer) await env.DB.prepare('UPDATE teams SET server_seen_at = ? WHERE id = ?').bind(Date.now(), team.id).run();
+    if (isServer) {
+      // A check in progress (see progressParam in src/sync.js), kept as run_state.progress; none = clear it.
+      let progress = null;
+      try {
+        const raw = url.searchParams.get('progress');
+        const p = raw && raw.length < 4000 ? JSON.parse(raw) : null;
+        if (p && Number.isFinite(p.d) && Number.isFinite(p.t)) progress = JSON.stringify({ ...p, seen: Date.now() });
+      } catch { progress = null; }
+      await (progress
+        ? env.DB.prepare("UPDATE teams SET server_seen_at = ?, run_state = json_set(COALESCE(run_state, '{}'), '$.progress', json(?)) WHERE id = ?").bind(Date.now(), progress, team.id)
+        : env.DB.prepare("UPDATE teams SET server_seen_at = ?, run_state = CASE WHEN json_type(run_state, '$.progress') IS NULL THEN run_state ELSE json_remove(run_state, '$.progress') END WHERE id = ?").bind(Date.now(), team.id)
+      ).run();
+    }
 
     const [obsRows, evRows] = isServer
       ? [{ results: [] }, { results: [] }]

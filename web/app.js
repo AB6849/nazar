@@ -1,5 +1,6 @@
 // Nazar website: the team's prices, changes and history from the relay, for anyone on the team,
 // on any browser or phone. Uses the extension's own display code (ext/), so both look the same.
+import { checkStatus } from './status.js';
 import { $, h, rupees, ago, inMins, productUrl, platformTag, thumb, productImage, changeBadge, variesNote, ERROR_HINTS, sourceNote, matchesQuery, highlight, searchBox, wireSearch, detectListing } from './ext/ui/shared.js';
 import { recentChange } from './ext/src/latest.js';
 import { perLocation } from './ext/src/locations.js';
@@ -227,33 +228,26 @@ async function runNow() {
 function drawStatus() {
   const rs = state.runState || {};
   const t = rs.lastTotals;
-  const offline = !state.serverSeenAt || Date.now() - state.serverSeenAt > 30 * 60000;
   const asked = Date.now() - askedAt < 30000;
-  // The checker reports a check when it finishes, so: prices are as old as the check's end, not its
-  // start, and once the next check is due without a new report, one is running now.
-  const finishedAt = rs.lastRunAt ? rs.lastRunAt + (rs.lastRunMs || 0) : 0;
-  // A check runs at most 1.5x the interval, so past that nothing is "running": checks have stopped
-  // finishing (8-12 Dec 2026 went unnoticed because this line still looked normal).
-  const intervalMs = Number(state.config?.teamSettings?.intervalMinutes || 30) * 60000;
-  const overdue = rs.nextRunAt ? Date.now() - rs.nextRunAt : 0;
-  const running = !offline && overdue > 60000 && overdue < intervalMs * 1.5;
-  const stalled = !offline && overdue >= intervalMs * 1.5;
-  const startedAt = running ? Math.max(rs.nextRunAt, finishedAt) : 0;
-  const age = (ts) => (Date.now() - ts >= 86400000 ? `${Math.round((Date.now() - ts) / 86400000)} days ago` : ago(ts));
+  const st = checkStatus(rs, { serverSeenAt: state.serverSeenAt, intervalMs: Number(state.config?.teamSettings?.intervalMinutes || 30) * 60000 });
+  const age = (ts) => (!ts ? 'never' : Date.now() - ts >= 86400000 ? `${Math.round((Date.now() - ts) / 86400000)} days ago` : ago(ts));
   const took = rs.lastRunMs ? Math.round(rs.lastRunMs / 60000) : null;
   const totals = t ? ` · ${t.ok} ok${t.failed ? ` · ${t.failed} failed` : ''}${t.events ? ` · ${t.events} changes` : ''}` : '';
-  $('#status').replaceChildren(
-    offline
-      ? h('span', { class: 'offline', title: 'The device that checks prices has not been in touch. Check it is on, charged and online.' }, h('b', {}, 'Checker offline'), state.serverSeenAt ? ` since ${ago(state.serverSeenAt)}` : '')
-      : stalled
-        ? h('span', { class: 'offline', title: 'The checker is online but no check has finished since. Restarting it usually fixes this (nazar restart on the phone).' }, h('b', {}, 'No check has finished'), ` since ${age(finishedAt)} · prices below are from then`)
-      : running
-        ? h('span', {}, h('b', {}, 'Checking now'), ` · started ${age(startedAt)} · prices below are from ${age(finishedAt)}`)
-        : h('span', { title: rs.lastRunAt ? `Started ${new Date(rs.lastRunAt).toLocaleTimeString()}${took != null ? `, took ${took} min` : ''}` : '' }, 'Last checked ', h('b', {}, age(finishedAt)), totals),
-    h('span', { class: 'spacer' }),
-    asked ? h('span', {}, h('b', {}, 'Asked the checker to check now.'), ' Prices update within a few minutes.')
-      : running || stalled ? h('span', {}, stalled ? 'A new check starts after a restart' : 'Prices update when it finishes')
-        : h('span', {}, 'Next check ', h('b', {}, inMins(rs.nextRunAt))));
+  const perApp = st.apps ? Object.entries(st.apps).map(([k, [d, n]]) => `${SHORT_NAMES[k] || platforms[k]?.label || k} ${d}/${n}`).join(' · ') : '';
+  const left = {
+    offline: () => h('span', { class: 'offline', title: 'The device that checks prices has not been in touch. Check it is on, charged and online.' }, h('b', {}, 'Checker offline'), st.since ? ` since ${age(st.since)}` : ''),
+    stalled: () => h('span', { class: 'offline', title: 'The checker is online but no check has finished since. Restarting it usually fixes this (nazar restart on the phone).' }, h('b', {}, 'No check has finished'), ` since ${age(st.finishedAt)} · prices below are from then`),
+    stuck: () => h('span', { class: 'offline', title: `${perApp}
+The check has made no progress for a while. It is cut off at its time limit and the next one starts; restarting the checker (nazar restart) is quicker.` }, h('b', {}, `Check stuck at ${st.done} of ${st.total}`), ` · no progress for ${age(st.movedAt).replace(' ago', '')} · prices below are from ${age(st.finishedAt)}`),
+    checking: () => h('span', { title: perApp }, h('b', {}, `Checking now · ${st.done} of ${st.total}`), `${st.startedAt ? ` · started ${age(st.startedAt)}` : ''} · prices below are from ${age(st.finishedAt)}`),
+    idle: () => h('span', { title: rs.lastRunAt ? `Started ${new Date(rs.lastRunAt).toLocaleTimeString()}${took != null ? `, took ${took} min` : ''}` : '' }, 'Last checked ', h('b', {}, age(st.finishedAt)), totals),
+  }[st.kind]();
+  const right = asked ? h('span', {}, h('b', {}, 'Asked the checker to check now.'), ' Prices update within a few minutes.')
+    : st.kind === 'checking' ? h('span', {}, 'Prices update when it finishes')
+      : st.kind === 'stuck' || st.kind === 'stalled' ? h('span', {}, 'Restart the checker: nazar restart')
+        : st.kind === 'offline' ? h('span', {})
+          : h('span', {}, 'Next check ', h('b', {}, inMins(st.nextRunAt)));
+  $('#status').replaceChildren(left, h('span', { class: 'spacer' }), right);
   $('#run').disabled = asked;
   $('#run').textContent = asked ? 'Asked' : 'Run now';
 }
