@@ -30,8 +30,10 @@ run_worker_first = true
 
 # Mail the operator when a checker is offline or stuck (src/watchdog.js). The recipient is the secret
 # ALERT_TO (a verified Email Routing destination), so no address is kept in this file.
-[triggers]
-crons = ["*/5 * * * *"]
+# The cron needs a workers.dev subdomain on the account (Cloudflare refuses schedules without one):
+# turn it on with the binding below, once Email Routing is set up.
+# [triggers]
+# crons = ["*/5 * * * *"]
 
 # Turned on once Email Routing is set up for nazarapp.online (a deploy may refuse the binding before
 # that); without it the watchdog does nothing. Uncomment these two lines then.
