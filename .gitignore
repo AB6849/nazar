@@ -12,3 +12,9 @@ update.conf
 *.log
 .DS_Store
 .claude/
+
+# Dark-store mapper: the Chrome profile it drives (cookies: never commit) and the India Post download.
+# Its raw answers (results/) are kept: the map is rebuilt from them.
+tools/darkstores/profile/
+tools/darkstores/raw/
+tools/darkstores/out*/

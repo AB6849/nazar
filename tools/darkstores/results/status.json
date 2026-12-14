@@ -1,0 +1,81 @@
+{
+ "filter": "all",
+ "pins": 19258,
+ "updated": "2026-12-13T20:48:00.513Z",
+ "blinkit_info": {
+  "done": 19258,
+  "serviceable": 3284,
+  "stores": 0,
+  "errors": 0,
+  "finished": true
+ },
+ "blinkit_store": {
+  "done": 3284,
+  "serviceable": 3284,
+  "stores": 1546,
+  "errors": 0,
+  "finished": true
+ },
+ "zepto": {
+  "done": 8915,
+  "serviceable": 1774,
+  "stores": 807,
+  "errors": 0,
+  "finished": true
+ },
+ "instamart": {
+  "done": 3403,
+  "serviceable": 2232,
+  "stores": 787,
+  "errors": 0,
+  "finished": true
+ },
+ "grid_blinkit": {
+  "points": 24495,
+  "done": 24495,
+  "serviceable": 24495,
+  "stores": 2468,
+  "errors": 0,
+  "finished": true
+ },
+ "grid_zepto": {
+  "points": 11018,
+  "done": 11018,
+  "serviceable": 6575,
+  "stores": 1328,
+  "errors": 29,
+  "finished": true
+ },
+ "grid_instamart": {
+  "points": 13118,
+  "done": 13118,
+  "serviceable": 12099,
+  "stores": 1193,
+  "errors": 0,
+  "finished": true
+ },
+ "fine_blinkit": {
+  "points": 3284,
+  "done": 3284,
+  "serviceable": 3284,
+  "stores": 1690,
+  "errors": 4,
+  "finished": true
+ },
+ "fine_zepto": {
+  "points": 1304,
+  "done": 1304,
+  "serviceable": 1268,
+  "stores": 759,
+  "errors": 7,
+  "finished": true
+ },
+ "fine_instamart": {
+  "points": 1402,
+  "done": 1402,
+  "serviceable": 1401,
+  "stores": 802,
+  "errors": 0,
+  "finished": true
+ }
+}
