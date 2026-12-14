@@ -27,6 +27,8 @@ mkdir -p relay/build
 cp "$OUT" relay/build/nazar.zip
 cp "$KIT" relay/build/windows-kit.zip
 cp src/platforms.json relay/build/platforms.json
+# The dark-store map for the website's coverage planner (tools/darkstores), served to signed-in teams only.
+if [ -f data/darkstores/darkstores.json ]; then cp data/darkstores/darkstores.json relay/build/darkstores.json; fi
 printf '{"version":"%s","builtAt":"%s"}\n' "$VERSION" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > relay/build/latest.json
 # The website (nazarapp.online): its own pages plus the extension's display code it reuses.
 rm -rf relay/build/web

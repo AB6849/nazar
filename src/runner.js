@@ -12,7 +12,7 @@ import { playChime } from './chime.js';
 import { telegramChanges } from './telegram.js';
 import { resolveInstamartVariant } from './resolvers.js';
 import { getSync, serverPush, relayFetcher } from './sync.js';
-import { checkedPerLocation, switchesLocation, useLocation } from './locations.js';
+import { checkedPerLocation, checkedHere, switchesLocation, useLocation } from './locations.js';
 import { loadItems, saveItems, rememberItem, knownItem, myntraCheck } from './delivery.js';
 import { isTransient, unblock, nextPace, loadPacing, savePacing } from './heal.js';
 import { batchGroups, readBrand, agrees } from './batch.js';
@@ -95,7 +95,9 @@ export function buildJobs({ products, locations, settings }, platforms) {
       if (!platform || !listing?.pid) continue;
       if (enabled && !enabled.includes(platformKey)) continue;
       // Per-pincode apps run once per pincode (cookie-based ones fall back to the browser's address with no pincodes).
-      const locs = checkedPerLocation(platform) && (platform.locationMode === 'headers' || locations.length) ? locations : [sessionLoc];
+      // A location limited to some apps (a coverage spot for one app's dark store) is skipped by the others.
+      const here = locations.filter((l) => checkedHere(l, platformKey));
+      const locs = checkedPerLocation(platform) && (platform.locationMode === 'headers' || here.length) ? here : [sessionLoc];
       for (const location of locs) jobs.push({ product, platformKey, listing, location });
     }
   }
@@ -174,6 +176,8 @@ export async function runJob(job, platform, opts = {}) {
     image: res.image ?? null,
     serviceability: res.serviceability ?? null,
     pageLocation: res.pageLocation ?? null,
+    // The dark store that answered, where the page says (Blinkit merchant_id, Instamart podId).
+    ...(res.ok && res.storeId != null && res.storeId !== '' ? { store: String(res.storeId) } : {}),
     source: res.source ?? null, // which rule gave the price/MRP, and the page text around it
     error: res.ok ? null : res.error,
     status: res.status ?? null,
@@ -218,6 +222,7 @@ export async function runCycle(trigger = 'alarm') {
     const { settings } = state;
     runLimitMs = settings.runLimitMs ?? maxRunMs(settings); // (a setting only so tests needn't wait)
     const timedOut = {};
+    const sameStore = {}; // per shop: readings copied between pincodes served by the same dark store
     const finishers = {}; // per shop: mark what it hasn't checked as timed out
     const sessionLoc = sessionLocation(state.locations, settings);
     // Myntra's delivery-check details per product (delivery.js), kept between checks.
@@ -294,24 +299,50 @@ export async function runCycle(trigger = 'alarm') {
         let cooled = false;
         // Apps whose location is switched (Zepto, Instamart, Amazon, Flipkart): check one pincode at a time.
         const cookieMode = switchesLocation(platform);
-        if (cookieMode) list.sort((a, b) => String(a.location.id).localeCompare(String(b.location.id)));
+        // Apps that name the store answering (Blinkit, Instamart, Zepto) go pincode by pincode too, so a
+        // pincode's first reading says which store serves it before the rest are asked for.
+        const namesStore = !!platform.parse?.fields?.storeId || key === 'zepto';
+        if (cookieMode || namesStore) list.sort((a, b) => String(a.location.id).localeCompare(String(b.location.id)));
         let restore = null;
         let atLocation = null;
         let locationError = null;
+        // Dark stores: a product read at one pincode is the same at every other pincode served by the
+        // same store(s), so it is read once per store and copied (no request) to the others. The store
+        // comes from the pincode lookup (Zepto) or from the pincode's first reading (Blinkit, Instamart).
+        const storeReadings = new Map(); // `${productId}|${store}` -> a good reading
+        const stores = {}; // locationId -> store
+        let copied = 0;
+        const fromSameStore = async (job) => {
+          if (!namesStore) return null;
+          if (cookieMode) await goTo(job.location);
+          const st = stores[job.location.id];
+          const orig = st && !locationError ? storeReadings.get(`${job.product.id}|${st}`) : null;
+          if (!orig || orig.locationId === job.location.id) return null;
+          copied++;
+          return { ...orig, ts: Date.now(), key: seriesKey(job.product.id, key, job.location.id), locationId: job.location.id, locationName: job.location.name, sameStoreAs: orig.locationId, runId };
+        };
         let healed = false;
         let rateLimited = false;
 
+        // Moving to another pincode asks the app itself on Zepto (its store lookup) and on Amazon and
+        // Flipkart (their pincode box), so that counts as a request and is spaced like one. With one
+        // spot per dark store there can be dozens of moves a check (Zepto blocks ~100 requests in 5 min).
+        const moveAsks = key === 'zepto' || platform.locationMode === 'switch';
         const goTo = async (location) => {
           if (!cookieMode || location.id === atLocation?.id) return;
           if (restore) await restore();
           restore = null;
           atLocation = location;
           locationError = null;
+          if (moveAsks) await pace();
           try {
             restore = await useLocation(key, location, { platform, home: sessionLoc });
+            if (restore?.store) stores[location.id] = restore.store;
           } catch (e) {
             locationError = e.code || 'location_failed';
           }
+          // Counted from when the move finished: Zepto's first one waits for its site to load before asking.
+          if (moveAsks) lastStart = Date.now();
         };
         const check = async (job) => {
           lastStart = Date.now();
@@ -321,6 +352,12 @@ export async function runCycle(trigger = 'alarm') {
             : await runJob(job, platform, { onNote: (n) => setNote(key, n), ...(platform.delivery ? { onText: (t) => rememberItem(deliveryItems, job.listing.pid, jobVars(job, platform).size, t) } : {}) });
           if (obs.error === 'http_429') rateLimited = true;
           obs.runId = runId;
+          if (obs.ok && !locationError && namesStore) {
+            if (!stores[job.location.id] && obs.store) stores[job.location.id] = obs.store;
+            const st = stores[job.location.id];
+            // A reading from another store than this pincode's (the app moved it mid-check) isn't copied.
+            if (st && (!obs.store || obs.store === st || key === 'zepto')) storeReadings.set(`${job.product.id}|${st}`, obs);
+          }
           return obs;
         };
         // Open the shop's own site so it renews its cookies (bot check, session). A cookie-located app's
@@ -412,6 +449,8 @@ export async function runCycle(trigger = 'alarm') {
           let streak = [];
           for (let i = 0; i < list.length; i++) {
             if (done.has(i)) continue;
+            const same = await fromSameStore(list[i]);
+            if (same) { await record(i, same); continue; }
             await pace();
             const obs = await check(list[i]);
             await record(i, obs);
@@ -452,6 +491,8 @@ export async function runCycle(trigger = 'alarm') {
             if (retry.some((i) => results[i].error !== 'http_429')) await heal();
             let fails = 0;
             for (const j of retry) {
+              const same = await fromSameStore(list[j]);
+              if (same) { await record(j, same); continue; }
               await gap(2);
               const obs = await check(list[j]);
               await record(j, obs);
@@ -463,7 +504,7 @@ export async function runCycle(trigger = 'alarm') {
 
           // Same price everywhere, delivery by pincode (Myntra): one delivery check per pincode for every product.
           if (platform.delivery && !checkedPerLocation(platform)) {
-            const pincodes = state.locations.filter((l) => l.pincode);
+            const pincodes = state.locations.filter((l) => l.pincode && checkedHere(l, key));
             const all = list.map((job, i) => ({ job, i, obs: results[i] })).filter((r) => r.obs);
             const readings = all.filter((r) => r.obs.ok);
             // A product that couldn't be read says so at every pincode.
@@ -521,6 +562,7 @@ export async function runCycle(trigger = 'alarm') {
         const skipped = results.filter((r) => r.error === 'skipped_after_failures');
         if (skipped.length) skippedPlatforms[key] = { reason: skipped[0].skippedBecause, skipped: skipped.length };
         nextPacing[key] = fixedRate ? 0 : nextPace(extraMs, rateLimited);
+        if (Object.keys(stores).length) sameStore[key] = { copied, stores };
       })(), new Promise((resolve) => { limit = setTimeout(resolve, Math.max(0, startedAt + runLimitMs - Date.now())); })]).then(async () => {
         clearTimeout(limit);
         if (finishers[key]) await finishers[key]();
@@ -559,10 +601,12 @@ export async function runCycle(trigger = 'alarm') {
         lastRunAt: startedAt,
         lastRunMs: finishedAt - startedAt,
         lastTrigger: trigger,
+        version: chrome.runtime.getManifest?.().version ?? null, // lets the website offer what this checker supports
         lastTotals: totals,
         skippedPlatforms,
         ...(Object.keys(batchInfo).length ? { brandPages: batchInfo } : {}),
         ...(Object.keys(timedOut).length ? { timedOut } : {}),
+        ...(Object.keys(sameStore).length ? { sameStore } : {}),
         nextRunAt: nextAlarm?.scheduledTime ?? null,
       },
     });

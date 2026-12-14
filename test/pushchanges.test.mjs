@@ -33,3 +33,23 @@ test("the Mac's chart still draws a continuous line from hourly readings", () =>
   assert.equal(segs.length, 1, 'no gaps between hourly readings');
   assert.ok(HEARTBEAT_MS <= 60 * MIN);
 });
+
+test('coverage spots upload an unchanged reading every 6 hours, and their charts still join up', async () => {
+  const { SPOT_HEARTBEAT_MS, SPOT_GAP_MS, gapFor, GAP_MS } = await import('../src/history.js');
+  const spot = (min, price) => ({ ...check(min, price), key: 'p1|blinkit|spot', locationId: 'spot' });
+  const rows = [];
+  for (let m = 0; m <= 13 * 60; m += 30) rows.push(spot(m, m === 390 ? 250 : 270)); // one price blip at 6h30
+  rows.push(check(0, 270), check(60, 270)); // an ordinary pincode keeps its hourly reading
+  const beatFor = (o) => (o.locationId === 'spot' ? SPOT_HEARTBEAT_MS : null);
+  const { keep } = changesOnly(rows, {}, HEARTBEAT_MS, beatFor);
+  const spotMins = keep.filter((o) => o.locationId === 'spot').map((o) => (o.ts - t0) / MIN);
+  assert.deepEqual(spotMins, [0, 360, 390, 420, 780], 'start, 6h, the blip and back, 6h after');
+  assert.equal(keep.filter((o) => o.key === 'p1|amazon|loc').length, 2);
+  // Chart: 6-hourly readings join up with the spot's gap, and would not with the usual one.
+  const sixHourly = [0, 360, 720].map((m) => spot(m, 270));
+  assert.equal(toSegments(sixHourly, { gapMs: SPOT_GAP_MS }).filter((g) => g.price != null).length, 1);
+  assert.ok(toSegments(sixHourly).filter((g) => g.price != null).length > 1);
+  assert.equal(gapFor({ id: 'x', apps: ['blinkit'] }), SPOT_GAP_MS);
+  assert.equal(gapFor({ id: 'y' }), GAP_MS);
+  assert.equal(gapFor(undefined), GAP_MS);
+});

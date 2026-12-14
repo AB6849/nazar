@@ -5,6 +5,13 @@ export const DAY_MS = 86400000;
 // Checks further apart than this mean Nazar wasn't running in between: show a gap, not a guess.
 // Above the hourly reading a team server uploads when nothing changed.
 export const GAP_MS = 75 * 60000;
+// Coverage spots (one per dark store, limited to some apps) upload an unchanged reading every 6 hours
+// instead of every hour: a city's spots are over a thousand series, and the relay's free database
+// takes about 100k row writes a day. Changes still go up at once. Their charts allow the longer gap.
+export const SPOT_HEARTBEAT_MS = 6 * 60 * 60000;
+export const SPOT_GAP_MS = SPOT_HEARTBEAT_MS + 15 * 60000;
+export const isSpot = (location) => Array.isArray(location?.apps);
+export const gapFor = (location) => (isSpot(location) ? SPOT_GAP_MS : GAP_MS);
 // How long one isolated check is assumed to hold (about one interval).
 const ONE_CHECK_MS = 10 * 60000;
 

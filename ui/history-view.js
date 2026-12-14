@@ -1,7 +1,7 @@
 // "Price history" tab: a trend chart per product, and what every product sold at on a chosen day.
 import { $, h, rupees, platformTag, PLATFORM_COLORS } from './shared.js';
 import { getSeries as localSeries } from '../src/store.js';
-import { toSegments, daySummary, startOfDay, formatDuration, DAY_MS, GAP_MS } from '../src/history.js';
+import { toSegments, daySummary, startOfDay, formatDuration, DAY_MS, gapFor } from '../src/history.js';
 
 // Brand yellows are too faint as thin lines on white.
 const LINE_COLORS = { ...PLATFORM_COLORS, blinkit: '#d9a406', flipkartMinutes: '#8a6d00' };
@@ -97,9 +97,10 @@ async function renderChart() {
   const p = ctx.products.find((x) => x.id === view.productId);
   const until = Date.now();
   const since = startOfDay(until - (view.rangeDays - 1) * DAY_MS);
+  const gapMs = gapFor(ctx.locations.find((l) => l.id === view.locationId));
   const series = await Promise.all(appsOf(p).map(async (key) => ({
     key,
-    segs: toSegments(await getSeries(p.id, key, view.locationId, since - GAP_MS, until).catch(() => [])),
+    segs: toSegments(await getSeries(p.id, key, view.locationId, since - gapMs, until).catch(() => []), { gapMs }),
   })));
   chartData = { since, until, series, map: p?.map ? Number(p.map) : null };
   drawLegend();
@@ -322,9 +323,10 @@ async function renderDay() {
   $('#hx-day-note').textContent = isToday ? 'Prices right now, with today\'s changes so far.' : 'Price at the end of the day, with that day\'s changes.';
 
   const apps = Object.keys(ctx.platforms).filter((k) => ctx.products.some((p) => p.listings?.[k]));
+  const gapMs = gapFor(ctx.locations.find((l) => l.id === view.locationId));
   const summaries = await Promise.all(ctx.products.map(async (p) => Object.fromEntries(await Promise.all(appsOf(p).map(async (key) => {
-    const rows = await getSeries(p.id, key, view.locationId, dayStart - GAP_MS, dayEnd).catch(() => []);
-    return [key, daySummary(toSegments(rows), dayStart, dayEnd)];
+    const rows = await getSeries(p.id, key, view.locationId, dayStart - gapMs, dayEnd).catch(() => []);
+    return [key, daySummary(toSegments(rows, { gapMs }), dayStart, dayEnd)];
   })))));
   const span = dayEnd - dayStart;
   const anyData = summaries.some((s) => Object.values(s).some(Boolean));

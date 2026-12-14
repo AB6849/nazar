@@ -18,6 +18,13 @@ export const checkedPerLocation = (platform) => platform?.locationMode === 'head
 /** True when the app has a reading per pincode: asked per pincode, or read once with delivery checked per pincode (Myntra). */
 export const perLocation = (platform) => checkedPerLocation(platform) || !!platform?.delivery;
 
+/**
+ * True when this app is checked at this location. A location can be limited to some apps (`apps`):
+ * the coverage planner adds one spot per dark store, meant only for the quick-commerce app(s) whose
+ * store it stands for. Pincodes added by hand have no `apps` and are checked on every app.
+ */
+export const checkedHere = (location, platformKey) => !Array.isArray(location?.apps) || location.apps.includes(platformKey);
+
 import { warmUp } from './session.js';
 import { fetchListing } from './engine/fetcher.js';
 
@@ -148,7 +155,10 @@ const SETTERS = {
       if (!stores.length) throw Object.assign(new Error('not_serviceable'), { code: 'not_serviceable' });
       const fmt = (s) => s && { etaInMinutes: '10', isDeliverable: true, isNightlyStore: !!s.isNightlyStore, serviceable: true, storeConstruct: s.storeConstruct, storeId: s.storeId };
       const serviceability = { primaryStore: fmt(stores[0]), secondaryStore: fmt(stores[1]) || null, storesData: Object.fromEntries(stores.map((s) => [s.storeId, fmt(s)])) };
-      return [enc({ latitude, longitude }), String(latitude), String(longitude), enc(serviceability), stores[0].storeId];
+      const values = [enc({ latitude, longitude }), String(latitude), String(longitude), enc(serviceability), stores[0].storeId];
+      // The stores that answer for this spot: pincodes served by the same ones see the same prices and stock.
+      values.store = [stores[0].storeId, stores[1]?.storeId].filter(Boolean).join('+');
+      return values;
     },
   },
 };
@@ -188,11 +198,15 @@ export async function useLocation(platformKey, location, ctx = {}) {
   for (const spec of setter.cookies) originals.set(key(spec), await readCookie(spec));
   const values = await setter.build({ latitude: Number(location.latitude), longitude: Number(location.longitude) });
   for (let i = 0; i < setter.cookies.length; i++) await writeCookie(setter.cookies[i], values[i], originals.get(key(setter.cookies[i])));
-  return async () => {
+  const restore = async () => {
     for (const spec of setter.cookies) {
       const o = originals.get(key(spec));
       if (o) await writeCookie(spec, o.value, o).catch(() => {});
       else await chrome.cookies.remove({ url: spec.url, name: spec.name }).catch(() => {});
     }
   };
+  // The dark store(s) this pincode is served from, where the app says (Zepto); the runner checks each
+  // product once per store and copies the reading to the other pincodes the store serves.
+  if (values.store) restore.store = values.store;
+  return restore;
 }

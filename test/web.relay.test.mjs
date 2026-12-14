@@ -73,3 +73,22 @@ test('sign-in: emails ignore case, changes need the site header, wrong passwords
   // The team code still works for devices.
   assert.equal((await (await fetch(`${RELAY}/v1/hello`, { headers: { Authorization: `Bearer ${code}` } })).json()).team, 'Lock test');
 });
+
+test('the dark-store map is only for a signed-in team, and is not a public file', { skip }, async () => {
+  const anon = await fetch(`${RELAY}/v1/darkstores`);
+  assert.equal(anon.status, 401);
+  for (const path of ['/darkstores.json', '/web/../darkstores.json', '/app/../darkstores.json']) {
+    const r = await fetch(`${RELAY}${path}`);
+    assert.notEqual(r.headers.get('content-type')?.includes('application/json') && r.status === 200, true, `${path} must not serve the map`);
+  }
+  const { code } = await (await fetch(`${RELAY}/v1/teams`, { method: 'POST', headers: { Authorization: `Bearer ${SETUP}` }, body: '{"name":"Map test"}' })).json();
+  const b = browser();
+  const id = unique();
+  await b('POST', '/v1/auth/signup', { teamCode: code, name: 'A', email: `map${id}@example.test`, password: 'long-enough-pw' });
+  const map = await b('GET', '/v1/darkstores');
+  if (map.status === 404) return; // a relay built without the map (npm run pack copies it when data/darkstores has it)
+  assert.deepEqual(map.apps, ['blinkit', 'zepto', 'instamart']);
+  assert.ok(map.stores.blinkit.length > 100 && map.spots.length > 100);
+  const dev = await fetch(`${RELAY}/v1/darkstores`, { headers: { Authorization: `Bearer ${code}` } });
+  assert.equal(dev.status, 200);
+});

@@ -69,3 +69,10 @@ CREATE TABLE IF NOT EXISTS latest_parts (
   data TEXT NOT NULL,             -- JSON object: a slice of { "productId|app|locationId": latest entry }
   PRIMARY KEY (team_id, part)
 );
+
+-- The last checker alert mailed per team (src/watchdog.js).
+CREATE TABLE IF NOT EXISTS alert_state (
+  team_id TEXT PRIMARY KEY,
+  state TEXT NOT NULL,
+  sent_at INTEGER NOT NULL
+);

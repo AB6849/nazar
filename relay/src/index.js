@@ -16,6 +16,7 @@
 //   POST /v1/auth/signup  { email, name, password, teamCode | invite }   POST /v1/auth/login  { email, password }
 //   POST /v1/auth/logout   POST /v1/auth/password   GET /v1/me   GET /v1/state   GET /v1/events   GET /v1/history
 //   POST /v1/invites (admin)   GET /v1/members   POST /v1/members/remove (admin)
+//   GET /v1/darkstores   the Blinkit/Zepto/Instamart dark-store map for the coverage planner
 // Everything else is the site itself (relay/build/web, written by `npm run pack`).
 
 const PAGE = 2000; // history rows per pull
@@ -25,6 +26,7 @@ const MAX_BODY = 32 * 1024 * 1024;
 // bytes (D1 caps a row at 2 MB, which one big team's prices outgrow).
 const LATEST_PART_BYTES = 900_000;
 
+import { watchdog } from './watchdog.js';
 import { COOKIE, sha256 as sha, randomToken, hashPassword, cleanEmail, validEmail, passwordProblem, sessionCookie, startSession, sessionUser, login, readCookie } from './auth.js';
 
 const CORS = {
@@ -251,6 +253,13 @@ const routes = {
     if (!r.ok) return fail(404, 'no_build');
     return new Response(r.body, { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...CORS } });
   },
+  // The dark-store map (tools/darkstores), for the website's coverage planner. Only for a team (signed in, or a device):
+  // it took a day of asking each app to build, so it isn't a public file.
+  async 'GET /v1/darkstores'(req, env) {
+    const r = await env.ASSETS.fetch(new Request(new URL('/darkstores.json', req.url)));
+    if (!r.ok) return fail(404, 'no_store_map');
+    return new Response(r.body, { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'private, max-age=3600' } });
+  },
   // The Windows kit (setup and updater scripts plus the extension), for a one-line install on the server.
   async 'GET /v1/update/kit'(req, env) {
     const r = await env.ASSETS.fetch(new Request(new URL('/windows-kit.zip', req.url)));
@@ -425,6 +434,11 @@ async function site(req, env, pathname) {
 }
 
 export default {
+  // Every 5 minutes: mail the operator if a checker is offline or stuck (src/watchdog.js).
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(watchdog(env));
+  },
+
   async fetch(req, env) {
     if (req.method === 'OPTIONS') return new Response(null, { headers: CORS });
     const { pathname } = new URL(req.url);

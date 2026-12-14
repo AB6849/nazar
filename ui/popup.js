@@ -1,6 +1,6 @@
 import { $, h, send, rupees, ago, inMins, productUrl, platformTag, thumb, productImage, changeBadge, variesNote, liveProgress, ERROR_HINTS, sourceNote, matchesQuery, highlight, searchBox, wireSearch } from './shared.js';
 import { recentChange } from '../src/latest.js';
-import { perLocation } from '../src/locations.js';
+import { perLocation, checkedHere } from '../src/locations.js';
 import { sizeFromProduct, sizeMismatch } from '../src/size.js';
 
 // Opened as a tab (from a notification), not the toolbar popup.
@@ -32,7 +32,12 @@ async function load() {
 
   const sel = $('#location');
   const current = sel.value || settings.sessionLocationId || locations[0]?.id;
-  sel.replaceChildren(...locations.map((l) => h('option', { value: l.id, selected: l.id === current }, l.name)));
+  // Coverage spots (one per dark store, added on the website) come after the pincodes added by hand.
+  const opt = (l) => h('option', { value: l.id, selected: l.id === current }, l.name);
+  const spotLocs = locations.filter((l) => Array.isArray(l.apps));
+  sel.replaceChildren(...(spotLocs.length
+    ? [h('optgroup', { label: 'Your pincodes' }, locations.filter((l) => !Array.isArray(l.apps)).map(opt)), h('optgroup', { label: 'Coverage spots' }, spotLocs.map(opt))]
+    : locations.map(opt)));
 
   const grid = $('#grid');
   if (!products.length) {
@@ -44,8 +49,10 @@ async function load() {
     return renderStatus();
   }
 
-  const used = Object.keys(platforms).filter((k) => products.some((p) => p.listings?.[k]?.pid));
   const locId = sel.value;
+  // A coverage spot is checked only on its own apps: show just those.
+  const here = locations.find((l) => l.id === locId);
+  const used = Object.keys(platforms).filter((k) => products.some((p) => p.listings?.[k]?.pid) && checkedHere(here, k));
   const sessionLocId = settings.sessionLocationId || locations[0]?.id || 'browser';
 
   compact = used.length >= (inTab ? 7 : 4);

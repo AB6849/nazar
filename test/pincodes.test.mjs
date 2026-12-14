@@ -130,7 +130,8 @@ globalThis.fetch = async (url, init) => {
   return new Response('?', { status: 404 });
 };
 
-const { useLocation, perLocation, checkedPerLocation, amazonGlow, amazonCsrf } = await import('../src/locations.js');
+const locs = await import('../src/locations.js');
+const { useLocation, perLocation, checkedPerLocation, amazonGlow, amazonCsrf } = locs;
 const { buildJobs, runCycle } = await import('../src/runner.js');
 const { myntraItem, myntraDelivers } = await import('../src/delivery.js');
 const { dcChange } = await import('../src/engine/fetcher.js');
@@ -148,6 +149,26 @@ test('Amazon and Flipkart are asked per pincode; Myntra is read once and shown p
   const jobs = buildJobs({ products, locations: [BLR, MUM], settings: { sessionLocationId: 'blr' } }, real);
   const count = (k) => jobs.filter((j) => j.platformKey === k).length;
   assert.deepEqual([count('amazon'), count('flipkart'), count('myntra')], [2, 2, 1]);
+});
+
+test('A location limited to some apps (a dark-store spot) is checked only on those apps', () => {
+  const { checkedHere } = locs;
+  const SPOT = { id: 'spot', name: 'Blinkit store 1', pincode: '560102', latitude: 12.91, longitude: 77.61, apps: ['blinkit', 'zepto'] };
+  assert.equal(checkedHere(SPOT, 'blinkit'), true);
+  assert.equal(checkedHere(SPOT, 'amazon'), false);
+  assert.equal(checkedHere(BLR, 'amazon'), true);
+  assert.equal(checkedHere({ ...BLR, apps: [] }, 'blinkit'), false);
+  const products = [{ id: 'p1', name: 'Soap', listings: { blinkit: { pid: 'B1' }, zepto: { pid: 'Z1' }, instamart: { pid: 'I1' }, amazon: { pid: 'A1' }, myntra: { pid: '1' } } }];
+  const jobs = buildJobs({ products, locations: [BLR, MUM, SPOT], settings: { sessionLocationId: 'blr' } }, real);
+  const at = (k) => jobs.filter((j) => j.platformKey === k).map((j) => j.location.id).sort();
+  assert.deepEqual(at('blinkit'), ['blr', 'mum', 'spot']);
+  assert.deepEqual(at('zepto'), ['blr', 'mum', 'spot']);
+  assert.deepEqual(at('instamart'), ['blr', 'mum']);
+  assert.deepEqual(at('amazon'), ['blr', 'mum']);
+  assert.deepEqual(at('myntra'), ['blr']);
+  // Every location limited away from a cookie app: it falls back to the browser's address, as with no pincodes.
+  const only = buildJobs({ products, locations: [SPOT], settings: {} }, real);
+  assert.deepEqual(only.filter((j) => j.platformKey === 'instamart').map((j) => j.location.id), ['spot']);
 });
 
 test("Flipkart: the session's server number is learned from a 406 'DC Change'", () => {

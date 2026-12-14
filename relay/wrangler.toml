@@ -27,3 +27,16 @@ database_id = "05f7830d-3f75-4674-8ca5-189bf19d8839"
 directory = "./build"
 binding = "ASSETS"
 run_worker_first = true
+
+# Mail the operator when a checker is offline or stuck (src/watchdog.js). The recipient is the secret
+# ALERT_TO (a verified Email Routing destination), so no address is kept in this file.
+[triggers]
+crons = ["*/5 * * * *"]
+
+# Turned on once Email Routing is set up for nazarapp.online (a deploy may refuse the binding before
+# that); without it the watchdog does nothing. Uncomment these two lines then.
+# [[send_email]]
+# name = "ALERT_MAIL"
+
+[vars]
+ALERT_FROM = "alerts@nazarapp.online"

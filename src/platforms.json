@@ -55,6 +55,7 @@
           ],
           "unit": "unit",
           "inventory": "inventory",
+          "storeId": "merchant_id",
           "image": [
             "image_url",
             "product_image",

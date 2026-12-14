@@ -85,6 +85,9 @@ New-Item $build -ItemType Directory -Force | Out-Null
 Copy-Item $out (Join-Path $build 'nazar.zip') -Force
 Copy-Item $kit (Join-Path $build 'windows-kit.zip') -Force
 Copy-Item (Join-Path $root 'src/platforms.json') (Join-Path $build 'platforms.json') -Force
+# The dark-store map for the website's coverage planner (tools/darkstores), served to signed-in teams only.
+$ds = Join-Path $root 'data/darkstores/darkstores.json'
+if (Test-Path $ds) { Copy-Item $ds (Join-Path $build 'darkstores.json') -Force }
 $latest = '{"version":"' + $version + '","builtAt":"' + [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ') + '"}' + "`n"
 [IO.File]::WriteAllText((Join-Path $build 'latest.json'), $latest)
 # The website (nazarapp.online): its own pages plus the extension's display code it reuses.

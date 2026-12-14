@@ -13,6 +13,7 @@ import { notifyEvents, addUnseen, eventKey, uniqueEvents } from './alerts.js';
 import { playChime } from './chime.js';
 import { getState, DEFAULT_SETTINGS } from './state.js';
 import { getPlatformConfig } from './config.js';
+import { SPOT_HEARTBEAT_MS, isSpot } from './history.js';
 
 export const SYNC_ALARM = 'sync';
 const PUSH_CHUNK = 2000;
@@ -158,15 +159,17 @@ export const HEARTBEAT_MS = 60 * 60 * 1000;
 const resultOf = (o) => JSON.stringify([o.ok, o.price ?? null, o.mrp ?? null, o.inStock ?? null, !!o.discontinued, o.error ?? null]);
 
 /** Which checks to upload, and the updated "last uploaded" record. Pure, for testing. */
-export function changesOnly(rows, sent = {}, heartbeatMs = HEARTBEAT_MS) {
+// `beatFor(o)` may give a longer heartbeat for some readings (coverage spots: SPOT_HEARTBEAT_MS).
+export function changesOnly(rows, sent = {}, heartbeatMs = HEARTBEAT_MS, beatFor = null) {
   const next = { ...sent };
   const keep = [];
   for (const o of [...rows].sort((a, b) => a.ts - b.ts)) {
     const k = o.key || `${o.productId}|${o.platform}|${o.locationId}`;
     const r = resultOf(o);
     const last = next[k];
+    const beat = beatFor?.(o) ?? heartbeatMs;
     // A little slack so an hourly reading isn't skipped because a run started a few seconds early.
-    if (last && last.r === r && o.ts - last.ts < heartbeatMs - 5 * 60 * 1000) continue;
+    if (last && last.r === r && o.ts - last.ts < beat - 5 * 60 * 1000) continue;
     keep.push(o);
     next[k] = { r, ts: o.ts };
   }
@@ -180,13 +183,14 @@ export function changesOnly(rows, sent = {}, heartbeatMs = HEARTBEAT_MS) {
 export async function serverPush() {
   let sync = await getSync();
   if (sync.mode !== 'server') return { skipped: true };
-  const { latest, runState } = await getState();
+  const { latest, runState, locations = [] } = await getState();
+  const spots = new Set(locations.filter(isSpot).map((l) => l.id));
   const { recentEvents = [] } = await chrome.storage.local.get('recentEvents');
   const events = recentEvents.filter((e) => e.ts > (sync.lastPushEventTs || 0)).reverse();
   const all = (await getObservations({ since: (sync.lastPushTs || 0) + 1 })).filter((o) => o.runId !== 'test');
   if (!all.length && !events.length) return { pushed: 0 };
   const { pushSent = {} } = await chrome.storage.local.get('pushSent');
-  const { keep: rows, sent } = changesOnly(all, pushSent);
+  const { keep: rows, sent } = changesOnly(all, pushSent, HEARTBEAT_MS, (o) => (spots.has(o.locationId) ? SPOT_HEARTBEAT_MS : null));
   const newestTs = all.reduce((m, o) => Math.max(m, o.ts), sync.lastPushTs || 0);
 
   for (let i = 0; i < Math.max(rows.length, 1); i += PUSH_CHUNK) {
